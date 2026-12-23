@@ -11,11 +11,11 @@
 
 ## 赛道五内容工作台
 
-- 开始前读 `README.md` 和目标模块的 `AGENTS.md`。使用 Node 24 和 npm ci。Kiao 直接在 `main` 开发和集成。其他队员从最新的 `origin/main` 创建个人分支，向 `main` 提交 PR，写明改动和实测结果。
+- 根目录是唯一开发入口。队友按模块交付文件，由 Kiao 校验后逐个集成。无需 Git 操作，不要整包覆盖主工程。修改前看 `README.md`、`docs/接口联调.md` 和对应模块的 `AGENTS.md`。使用 Node 24 和 npm ci。
 - A 维护 `src/app/`、`src/components/`、`src/lib/`、`src/contracts/`、`mocks/` 和依赖。B、C、D 分别在 `src/modules/assets/`、`src/modules/creation/`、`src/modules/video/` 开发。E 的路演独立放在 `presentation/`。
 - 字段和版本以 `src/contracts/index.ts` 为准。跨模块变动先与上下游对齐，再同步更新契约、五份相关样例和回归测试。直引须与原话一致，引用不能越过选题范围，成片必须匹配脚本 ID 与版本。
 - 本地 SQLite 与真实凭据不入库。前端只展示可公开的模拟或脱敏数据。真实模型调用放在服务端，渲染失败或未接入时保留状态说明。
-- 先运行 `npm run check`，涉及页面或集成时再运行 `npm run build`、`npm run test:browser`。工作台当前只面向本机单人调试，未经鉴权审查勿暴露到公网。
+- 先运行 `npm run check` 和 `npm run check:handoff`，涉及页面或集成时再运行 `npm run build`、`npm run test:browser`。涉及静态预览时运行 `npm run test:preview`。工作台当前只面向本机单人调试，未经鉴权审查勿暴露到公网。
 
 ## 本地资料边界
 

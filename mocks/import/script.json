@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "s-bt02",
+  "topicId": "bt02",
+  "version": 1,
+  "scenes": [
+    {
+      "id": "f01",
+      "kind": "title",
+      "caption": "复盘时保留两个版本",
+      "narration": "做完一次修改，原来的版本要留吗？",
+      "sourceIds": [
+        "m05"
+      ]
+    },
+    {
+      "id": "f02",
+      "kind": "quote",
+      "caption": "做复盘时，我会保留修改前后的两个版本。",
+      "narration": "做复盘时，我会保留修改前后的两个版本。",
+      "sourceIds": [
+        "m05"
+      ]
+    },
+    {
+      "id": "f03",
+      "kind": "ending",
+      "caption": "对比修改前后",
+      "narration": "下次复盘，试着对照两个版本。",
+      "sourceIds": [
+        "m06"
+      ]
+    }
+  ]
+}

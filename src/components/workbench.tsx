@@ -1,8 +1,7 @@
-"use client";
-
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard,
+  Files,
   MessagesSquare,
   Layers3,
   Lightbulb,
@@ -21,15 +20,17 @@ import {
   ArrowRight,
   Database,
 } from "lucide-react";
-import type { Asset, Script, Topic, Workspace } from "@/contracts";
+import type { Catalog, Asset, Script, Topic, Workspace } from "@/contracts";
 import { Library, Connection, Messages, Sources } from "@/modules/assets/panel";
 import { Editor, Topics } from "@/modules/creation/panel";
 import { Video } from "@/modules/video/panel";
-import { Dashboard, type Section } from "./dashboard";
+import { Dashboard, Drafts, type Section } from "./dashboard";
 import { Modal, download } from "./ui";
+import type { LocalWorkspace } from "../modules/creation/studio.ts";
 
 const menu = [
   { id: "home", name: "工作台", icon: LayoutDashboard },
+  { id: "drafts", name: "脚本草稿", icon: Files },
   { id: "connection", name: "社群接入", icon: MessagesSquare },
   { id: "assets", name: "内容资产", icon: Layers3 },
   { id: "topics", name: "智能选题", icon: Lightbulb },
@@ -41,8 +42,52 @@ type Dialog =
   | { kind: "asset"; asset: Asset }
   | { kind: "source"; topicId: string; focus?: string[] };
 
-export function Workbench({ initial }: { initial: Workspace }) {
+type Change =
+  { action: "save"; script: Script } | { action: "open"; topicId: string };
+export function Workbench({
+  initial,
+  profile,
+  preview = false,
+  helpText = "当前预览仅使用模拟样例，真实采集、模型生成及视频合成未开放。",
+  updateDraft,
+  creator,
+  imports,
+  review,
+  rewriteButton,
+  videoPage,
+}: {
+  initial: Workspace;
+  profile: string;
+  preview?: boolean;
+  helpText?: string;
+  updateDraft: (input: Change) => Promise<Workspace>;
+  imports?: (select: (data: Catalog, duplicate?: boolean) => void) => ReactNode;
+  creator?: (
+    data: Catalog,
+    filter: string,
+    done: (w: Workspace) => void,
+    switchSource?: () => void,
+  ) => ReactNode;
+  review?: (
+    data: Workspace,
+    disabled: boolean,
+    done: (w: Workspace) => void,
+  ) => ReactNode;
+  rewriteButton?: (
+    script: Script,
+    disabled: boolean,
+    apply: (s: Script) => void,
+  ) => ReactNode;
+  videoPage?: (
+    data: Workspace,
+    edit: () => void,
+    inspect: () => void,
+    change: (result: Workspace["result"]) => void,
+  ) => ReactNode;
+}) {
   const [data, setData] = useState(initial);
+  const [browse, setBrowse] = useState<Catalog>();
+  const view = browse ?? data;
   const [page, setPage] = useState<Section>("home");
   const [filter, setFilter] = useState("");
   const [modal, setModal] = useState<Dialog | null>(null);
@@ -54,11 +99,19 @@ export function Workbench({ initial }: { initial: Workspace }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const dirty = JSON.stringify(draft) !== JSON.stringify(data.script);
+  const other = (data as LocalWorkspace).alternate;
+  const excerpt = view.messages.source.platform === "shiju_excerpt";
+  function created(w: Workspace) {
+    setData(w);
+    setDraft(w.script);
+    move("editor");
+  }
   const current = data.topics.items.find((t) => t.id === data.script.topicId)!;
   const pageName = menu.find((m) => m.id === page)!.name;
 
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (event.key === "Escape") setDrawer(false);
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -86,6 +139,8 @@ export function Workbench({ initial }: { initial: Workspace }) {
   }, [notice]);
 
   function move(section: Section, f = "") {
+    if (!["connection", "assets", "topics"].includes(section))
+      setBrowse(undefined);
     setPage(section);
     setFilter(f);
     setDrawer(false);
@@ -111,8 +166,8 @@ export function Workbench({ initial }: { initial: Workspace }) {
     move(section, f);
   }
   async function update(
-    input:
-      { action: "save"; script: Script } | { action: "open"; topicId: string },
+    input: Change,
+    destination: "editor" | "drafts" = "editor",
   ) {
     if (busy) return;
     setBusy(true);
@@ -120,16 +175,10 @@ export function Workbench({ initial }: { initial: Workspace }) {
     setNotice("");
     setModal(null);
     try {
-      const response = await fetch("/api/workspace", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      });
-      const reply = await response.json();
-      if (!response.ok) throw new Error(reply.error || "操作失败，请重试");
+      const reply = await updateDraft(input);
       setData(reply);
       setDraft(reply.script);
-      if (input.action === "open") move("editor");
+      if (input.action === "open") move(destination);
       else setNotice("草稿已保存 · V" + reply.script.version);
     } catch (e) {
       setError(e instanceof Error ? e.message : "无法连接本地服务，请稍后再试");
@@ -147,12 +196,12 @@ export function Workbench({ initial }: { initial: Workspace }) {
   const inspect = (t: Topic, focus?: string[]) =>
     setModal({ kind: "source", topicId: t.id, focus });
   const showAsset = (asset: Asset) => setModal({ kind: "asset", asset });
-  const matches = data.topics.items.filter((t) =>
+  const matches = view.topics.items.filter((t) =>
     [t.title, t.reason, t.audience].some((s) => s.includes(query.trim())),
   );
-  const found = data.assets.items.filter((a) =>
-    [a.title, a.question.text, ...a.answers.map((x) => x.text)].some((s) =>
-      s.includes(query.trim()),
+  const found = view.assets.items.filter((a) =>
+    [a.title, a.question?.text ?? "", ...a.answers.map((x) => x.text)].some(
+      (s) => s.includes(query.trim()),
     ),
   );
   const close = () => setModal(null);
@@ -201,9 +250,11 @@ export function Workbench({ initial }: { initial: Workspace }) {
           </button>
         </div>
         <nav aria-label="主导航">
-          {menu.map((m, i) => (
+          {menu.map((m) => (
             <div key={m.id}>
-              {i === 1 && <div className="nav-group">创作流程</div>}
+              {m.id === "connection" && (
+                <div className="nav-group">创作流程</div>
+              )}
               <button
                 className={"nav-item" + (page === m.id ? " active" : "")}
                 aria-label={m.name}
@@ -243,10 +294,10 @@ export function Workbench({ initial }: { initial: Workspace }) {
             <span>使用说明</span>
           </button>
           <div className="profile">
-            <span className="avatar">K</span>
+            <span className="avatar">{profile[0]}</span>
             <div>
-              <b>Kiao</b>
-              <p>本地工作空间</p>
+              <b>{profile}</b>
+              <p>{preview ? "仅此浏览器可见" : "本地工作空间"}</p>
             </div>
           </div>
         </div>
@@ -286,7 +337,11 @@ export function Workbench({ initial }: { initial: Workspace }) {
           </button>
           <button className="mode" onClick={() => setModal({ kind: "files" })}>
             <i />
-            模拟数据
+            {excerpt
+              ? "课程节选"
+              : view.messages.source.mode === "mock"
+                ? "模拟数据"
+                : "文件导入"}
             <ChevronDown size={14} />
           </button>
         </header>
@@ -302,22 +357,72 @@ export function Workbench({ initial }: { initial: Workspace }) {
               {notice}
             </div>
           )}
+          {view.batchId && (
+            <div className="batch-bar">
+              <span>
+                {view.messages.source.groupName} · 批次{" "}
+                {view.batchId.slice(0, 8)}
+              </span>
+              {browse && <span>正在查看素材，采纳后才会新建草稿</span>}
+              {page !== "connection" && (
+                <button className="link" onClick={() => go("connection")}>
+                  切换批次
+                </button>
+              )}
+            </div>
+          )}
           {page === "home" && <Dashboard {...{ data, go, open, inspect }} />}
+          {page === "drafts" && (
+            <Drafts
+              key={data.batchId ?? data.messages.source.groupId}
+              {...{ data, open, inspect }}
+              create={() => go("topics")}
+              switchSource={
+                other
+                  ? () =>
+                      void update({ action: "open", topicId: other }, "drafts")
+                  : undefined
+              }
+            />
+          )}
           {page === "connection" && (
-            <Connection data={data} next={() => go("assets")} />
+            <Connection
+              data={view}
+              next={() => go("assets")}
+              imports={imports?.((catalog, duplicate) => {
+                setBrowse(catalog);
+                move("assets");
+                if (duplicate) setNotice("这批素材已保存，已打开原批次");
+              })}
+            />
           )}
           {page === "assets" && (
             <Library
-              data={data}
+              data={view}
               inspect={showAsset}
               topics={(id) => go("topics", id)}
             />
           )}
           {page === "topics" && (
-            <Topics key={filter} {...{ data, open, inspect, filter }} />
+            <Topics
+              key={(view.batchId ?? "") + filter}
+              data={view}
+              {...{ open, inspect, filter }}
+              creator={creator?.(
+                view,
+                filter,
+                created,
+                !browse && other
+                  ? () => void update({ action: "open", topicId: other })
+                  : undefined,
+              )}
+            />
           )}
           {page === "editor" && (
             <Editor
+              actions={rewriteButton?.(draft, busy || dirty, setDraft)}
+              review={review?.(data, busy || dirty, created)}
+              adapted={!!(data as LocalWorkspace).creation}
               {...{ busy, dirty }}
               script={draft}
               onChange={setDraft}
@@ -327,7 +432,21 @@ export function Workbench({ initial }: { initial: Workspace }) {
               video={() => go("video")}
             />
           )}
-          {page === "video" && (
+          {page === "video" &&
+            videoPage &&
+            videoPage(
+              data,
+              () => go("editor"),
+              () => inspect(current),
+              (result) =>
+                setData((old) =>
+                  old.script.id === result.scriptId &&
+                  old.script.version === result.scriptVersion
+                    ? { ...old, result }
+                    : old,
+                ),
+            )}
+          {page === "video" && !videoPage && (
             <Video
               data={data}
               edit={() => go("editor")}
@@ -351,11 +470,11 @@ export function Workbench({ initial }: { initial: Workspace }) {
           }
         >
           {modal.kind === "source" && (
-            <Sources data={data} topicId={modal.topicId} focus={modal.focus} />
+            <Sources data={view} topicId={modal.topicId} focus={modal.focus} />
           )}
           {modal.kind === "asset" && (
             <Messages
-              items={data.messages.items.filter((m) =>
+              items={view.messages.items.filter((m) =>
                 modal.asset.contextIds.includes(m.id),
               )}
               focus={modal.asset.answers.map((a) => a.messageId)}
@@ -364,32 +483,47 @@ export function Workbench({ initial }: { initial: Workspace }) {
           {modal.kind === "files" && (
             <>
               <p className="muted mb-4">
-                当前为模拟数据，未连接真实社群。下载内容取自当前已保存的工作区。
+                {view.batchId
+                  ? "当前为本机文件批次，下载前请确认授权。"
+                  : excerpt
+                    ? "课程节选来自团队案例，设问由编导拟写，未连接真实社群。"
+                    : "当前为模拟数据，未连接真实社群。"}
+                {preview ? "修改仅存当前浏览器，请勿输入真实资料。" : ""}
+                {browse
+                  ? "当前只导出消息与素材，采纳后可下载相应脚本。"
+                  : "下载内容取自当前已保存的工作区。"}
               </p>
-              {(
-                ["messages", "assets", "topics", "script", "result"] as const
-              ).map((key, i) => (
-                <button
-                  className="pick"
-                  key={key}
-                  onClick={() => download(key, data[key])}
-                >
-                  <Database size={17} />
-                  <b>{key}.json</b>
-                  <span className="muted">
-                    {
-                      [
-                        "原始消息",
-                        "问答素材",
-                        "推荐选题",
-                        "分镜脚本",
-                        "渲染结果",
-                      ][i]
+              {(["messages", "assets", "topics", "script", "result"] as const)
+                .slice(0, browse ? 2 : 5)
+                .map((key, i) => (
+                  <button
+                    className="pick"
+                    key={key}
+                    onClick={() =>
+                      download(
+                        key,
+                        key === "assets" || key === "messages"
+                          ? view[key]
+                          : data[key],
+                      )
                     }
-                  </span>
-                  <Download size={17} className="ml-auto" />
-                </button>
-              ))}
+                  >
+                    <Database size={17} />
+                    <b>{key}.json</b>
+                    <span className="muted">
+                      {
+                        [
+                          "原始消息",
+                          "内容素材",
+                          "推荐选题",
+                          "分镜脚本",
+                          "渲染结果",
+                        ][i]
+                      }
+                    </span>
+                    <Download size={17} className="ml-auto" />
+                  </button>
+                ))}
             </>
           )}
           {modal.kind === "help" && (
@@ -397,15 +531,13 @@ export function Workbench({ initial }: { initial: Workspace }) {
               <h3>从社群答疑到分镜</h3>
               <p>在社群接入中查看模拟聊天，在内容资产里对照问题和讲师回答。</p>
               <p>
-                打开智能选题，查看推荐理由和原话。选择一个题目，即可创建样例草稿或继续上次编辑。
+                在「智能选题」选择新题目，到「脚本草稿」查看已保存的脚本、核对出处或继续编辑。
               </p>
               <p>
                 在脚本创作中修改画面文字与旁白。保存后会更新版本，视频中心可以导出对应的脚本
                 JSON。
               </p>
-              <p>
-                当前演示仅使用自制样例，草稿保存在本机。真实采集、模型生成及视频合成尚未接入。
-              </p>
+              <p>{helpText}</p>
             </div>
           )}
           {modal.kind === "search" && (

@@ -7,6 +7,12 @@
     "node": ">=24 <25"
   },
   "scripts": {
+    "engine:setup": "node scripts/engine.mjs --setup",
+    "engine": "node scripts/engine.mjs",
+    "stats": "node scripts/stats.mjs",
+    "check:handoff": "node scripts/check-handoff.mjs",
+    "build:preview": "node scripts/build-preview.mjs",
+    "test:preview": "npm run build:preview && node tests/preview.mjs",
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1",
@@ -28,7 +34,9 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.28.2",
     "playwright-core": "^1.58.0",
+    "postcss": "^8.5.35",
     "prettier": "3.10.3",
     "tailwindcss": "^4.1.0",
     "typescript": "~5.9.3"

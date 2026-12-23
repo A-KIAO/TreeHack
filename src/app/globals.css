@@ -530,10 +530,9 @@ main {
 }
 .topic-row {
   display: grid;
-  grid-template-columns: minmax(0, 3.8fr) minmax(104px, 1fr) minmax(
-      112px,
-      1.1fr
-    ) 82px;
+  grid-template-columns:
+    minmax(0, 3.8fr) minmax(104px, 1fr) minmax(112px, 1.1fr)
+    82px;
   align-items: center;
   gap: 14px;
   padding: 14px 24px;
@@ -1050,5 +1049,104 @@ dialog::backdrop,
   }
   .stat .chevron {
     display: none;
+  }
+}
+
+.draft-toolbar,
+.draft-entry,
+.draft-toolbar label,
+.draft-recent {
+  display: flex;
+  align-items: center;
+}
+.draft-toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 24px;
+}
+.draft-toolbar label {
+  width: min(100%, 360px);
+  gap: 9px;
+  color: #697894;
+}
+.draft-toolbar input {
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+}
+.draft-entry {
+  padding: 24px;
+  gap: 20px;
+  border-top: 1px solid var(--line);
+}
+.draft-entry .cover {
+  width: 66px;
+  height: 80px;
+  border-radius: 11px;
+}
+.draft-entry .cover svg {
+  height: 30px;
+  width: 30px;
+}
+.draft-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.draft-copy h2 {
+  margin: 6px 0 4px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.draft-copy p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.draft-recent {
+  color: #677793;
+  font-size: 12px;
+  gap: 5px;
+}
+.draft-empty {
+  padding: 32px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 950px) {
+  .draft-entry {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 15px;
+  }
+  .draft-entry .cover {
+    width: 48px;
+    height: 58px;
+    align-self: start;
+  }
+  .draft-actions {
+    grid-column: 1/-1;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 600px) {
+  .draft-toolbar,
+  .draft-entry {
+    padding: 16px;
+  }
+  .draft-toolbar label {
+    width: 100%;
+  }
+  .draft-entry {
+    gap: 12px;
+  }
+  .draft-copy h2 {
+    font-size: 15px;
+  }
+  .draft-copy .row-actions {
+    gap: 7px;
   }
 }

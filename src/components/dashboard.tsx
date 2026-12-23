@@ -1,4 +1,6 @@
+import { useState } from "react";
 import {
+  Search,
   ArrowRight,
   MessagesSquare,
   Layers3,
@@ -15,7 +17,7 @@ import { Heading, Cover } from "./ui";
 import type { Workspace, Topic } from "@/contracts";
 
 export type Section =
-  "home" | "connection" | "assets" | "topics" | "editor" | "video";
+  "home" | "drafts" | "connection" | "assets" | "topics" | "editor" | "video";
 export function Dashboard({
   data,
   go,
@@ -23,7 +25,7 @@ export function Dashboard({
   inspect,
 }: {
   data: Workspace;
-  go: (s: Section, filter?: string) => void;
+  go: (s: Section) => void;
   open: (t: Topic) => void;
   inspect: (t: Topic) => void;
 }) {
@@ -33,7 +35,10 @@ export function Dashboard({
     {
       icon: MessagesSquare,
       tone: "blue",
-      label: "社群消息",
+      label:
+        messages.source.platform === "shiju_excerpt"
+          ? "节选及设问"
+          : "社群消息",
       value: messages.items.length,
       to: "connection",
     },
@@ -56,8 +61,7 @@ export function Dashboard({
       tone: "purple",
       label: "脚本草稿",
       value: drafts.length,
-      to: "topics",
-      filter: "draft",
+      to: "drafts",
     },
   ] as const;
   const related = topics.items.filter((t) => t.id !== topic.id);
@@ -89,11 +93,7 @@ export function Dashboard({
       </section>
       <div className="stats">
         {stats.map((s) => (
-          <button
-            className="card stat"
-            key={s.label}
-            onClick={() => go(s.to, "filter" in s ? s.filter : "")}
-          >
+          <button className="card stat" key={s.label} onClick={() => go(s.to)}>
             <span className={"tile " + s.tone}>
               <s.icon />
             </span>
@@ -147,6 +147,123 @@ export function Dashboard({
             <PanelsTopLeft />
             暂时没有其他选题
           </p>
+        )}
+      </section>
+    </>
+  );
+}
+
+export function Drafts({
+  data,
+  open,
+  inspect,
+  create,
+  switchSource,
+}: {
+  data: Workspace;
+  open: (topic: Topic) => void;
+  inspect: (topic: Topic) => void;
+  create: () => void;
+  switchSource?: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const topics = new Map(data.topics.items.map((t) => [t.id, t]));
+  const assets = new Map(data.assets.items.map((a) => [a.id, a.title]));
+  const rows = data.drafts.flatMap(({ topicId, version }) => {
+    const topic = topics.get(topicId);
+    if (!topic) return [];
+    const materials = topic.assetIds.map((id) => assets.get(id)).join("、");
+    if (
+      ![topic.title, materials].some((s) =>
+        s.toLowerCase().includes(query.trim().toLowerCase()),
+      )
+    )
+      return [];
+    return [{ topic, version, materials }];
+  });
+  return (
+    <>
+      <Heading
+        title="脚本草稿"
+        detail={
+          data.messages.source.groupName +
+          " · " +
+          data.drafts.length +
+          " 份草稿"
+        }
+      >
+        <button className="primary" onClick={create}>
+          <Plus />
+          新建创作
+        </button>
+      </Heading>
+      <section className="card draft-library">
+        <div className="draft-toolbar">
+          <label className="field">
+            <Search size={17} />
+            <input
+              type="search"
+              value={query}
+              aria-label="搜索草稿"
+              placeholder="搜索草稿标题或素材"
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          {switchSource && (
+            <button className="link" onClick={switchSource}>
+              {data.batchId || data.messages.source.platform === "shiju_excerpt"
+                ? "切回模拟问答"
+                : "切到课程草稿"}
+            </button>
+          )}
+        </div>
+        <ul aria-label="已保存的脚本">
+          {rows.map(({ topic, version, materials }) => (
+            <li key={topic.id} className="draft-entry">
+              <Cover topic={topic} />
+              <div className="draft-copy">
+                <div className="row-actions">
+                  <span className="tag">草稿 V{version}</span>
+                  {topic.id === data.script.topicId && (
+                    <span className="draft-recent">
+                      <Clock3 size={13} />
+                      最近打开
+                    </span>
+                  )}
+                </div>
+                <h2>
+                  <button className="topic-title" onClick={() => open(topic)}>
+                    {topic.title}
+                  </button>
+                </h2>
+                <p className="muted">关联素材　{materials}</p>
+              </div>
+              <div className="row-actions draft-actions">
+                <button className="plain" onClick={() => inspect(topic)}>
+                  <Quote size={15} />
+                  查看原话
+                </button>
+                <button className="secondary" onClick={() => open(topic)}>
+                  继续编辑
+                  <ArrowRight size={15} />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {!rows.length && (
+          <div className="draft-empty">
+            {data.drafts.length ? (
+              <>
+                <p>没有符合条件的草稿</p>
+                <button className="link" onClick={() => setQuery("")}>
+                  清空搜索
+                </button>
+              </>
+            ) : (
+              <p>还没有草稿，点击「新建创作」开始选题。</p>
+            )}
+          </div>
         )}
       </section>
     </>

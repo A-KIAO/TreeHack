@@ -10,10 +10,10 @@ import {
   FileText,
 } from "lucide-react";
 import { Cover, download, Heading } from "@/components/ui";
-import type { Script, Workspace, Topic, Scene } from "@/contracts";
+import type { Script, Catalog, Topic, Scene } from "@/contracts";
 
 type TopicActions = {
-  data: Workspace;
+  data: Catalog;
   open: (t: Topic) => void;
   inspect: (t: Topic) => void;
 };
@@ -22,7 +22,8 @@ export function Topics({
   open,
   inspect,
   filter,
-}: { filter: string } & TopicActions) {
+  creator,
+}: { filter: string; creator?: React.ReactNode } & TopicActions) {
   const [query, setQuery] = useState("");
   const [asset, setAsset] = useState(filter);
   const items = data.topics.items.filter(
@@ -36,8 +37,15 @@ export function Topics({
     <>
       <Heading
         title="智能选题"
-        detail="从模拟素材中选择创作方向，点击标题进入分镜编辑。"
+        detail={
+          data.messages.source.platform === "shiju_excerpt"
+            ? "课程节选 · 点击已采纳的选题继续编辑。"
+            : data.batchId
+              ? "从本批素材起稿，或继续编辑下方已保存的选题。"
+              : "从模拟素材中选择创作方向，点击标题进入分镜编辑。"
+        }
       />
+      {creator}
       <div className="filters">
         <label className="field flex items-center gap-2">
           <Search size={16} />
@@ -97,7 +105,11 @@ export function Topics({
         })}
       </div>
       {!items.length && (
-        <p className="card pad">没有匹配的选题，换个关键词或素材试试。</p>
+        <p className="card pad">
+          {data.batchId && !data.topics.items.length
+            ? "本批尚无已采纳的选题。选择上方素材后，可先离线试作。"
+            : "没有匹配的选题，换个关键词或素材试试。"}
+        </p>
       )}
     </>
   );
@@ -111,6 +123,9 @@ const kindLabels = {
   ending: "结尾",
 };
 type EditorProps = {
+  review?: React.ReactNode;
+  adapted?: boolean;
+  actions?: React.ReactNode;
   script: Script;
   title: string;
   dirty: boolean;
@@ -121,6 +136,9 @@ type EditorProps = {
   video: () => void;
 };
 export function Editor({
+  review,
+  adapted,
+  actions,
   script,
   title,
   dirty,
@@ -157,6 +175,7 @@ export function Editor({
         }
       >
         <div className="row-actions">
+          {actions}
           <button
             className="secondary"
             disabled={dirty}
@@ -185,6 +204,7 @@ export function Editor({
             查看原话
           </button>
         </div>
+        {review}
         <p className="muted mb-3">
           直引保留讲师原文。修改其他分镜后，请先保存再导出。
         </p>
@@ -192,13 +212,24 @@ export function Editor({
           <section key={s.id} className="scene">
             <div className="flex items-center gap-2 mb-3">
               <span className="number">{String(i + 1).padStart(2, "0")}</span>
-              <b>{kindLabels[s.kind]}</b>
+              <b>
+                {adapted
+                  ? [
+                      "原创开场",
+                      "原创引入",
+                      "讲师原话",
+                      "原创示意",
+                      "转述收束",
+                    ][i]
+                  : kindLabels[s.kind]}
+              </b>
               {s.kind === "quote" && <LockKeyhole size={14} />}
               <button
                 className="source ml-auto"
                 onClick={() => inspect(s.sourceIds)}
               >
-                出处 {s.sourceIds.map((k) => "#" + k).join(" ")}
+                {adapted && s.kind !== "quote" ? "相关素材" : "出处"}{" "}
+                {s.sourceIds.map((k) => "#" + k).join(" ")}
               </button>
             </div>
             <div className="scene-fields">

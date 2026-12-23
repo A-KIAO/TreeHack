@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "mode": "mock",
+    "platform": "wechat",
+    "groupId": "demo_group",
+    "groupName": "模拟答疑群"
+  },
+  "items": [
+    {
+      "id": "m01",
+      "role": "student",
+      "speaker": "学员甲",
+      "time": "2026-12-20T23:58:00+08:00",
+      "text": "第一次用 AI 写周报，要学三个工具吗？",
+      "replyTo": null,
+      "kind": "text"
+    },
+    {
+      "id": "m02",
+      "role": "student",
+      "speaker": "学员乙",
+      "time": "2026-12-21T08:00:00+08:00",
+      "text": "今晚有直播吗？",
+      "replyTo": null,
+      "kind": "text"
+    },
+    {
+      "id": "m03",
+      "role": "teacher",
+      "speaker": "讲师甲",
+      "time": "2026-12-21T08:02:00+08:00",
+      "text": "第一次做，先用一个工具就够了。",
+      "replyTo": "m01",
+      "kind": "quote"
+    },
+    {
+      "id": "m04",
+      "role": "teacher",
+      "speaker": "讲师甲",
+      "time": "2026-12-21T08:03:00+08:00",
+      "text": "先把本周做过的事列出来。",
+      "replyTo": "m03",
+      "kind": "quote"
+    },
+    {
+      "id": "m05",
+      "role": "teacher",
+      "speaker": "讲师甲",
+      "time": "2026-12-21T09:10:00+08:00",
+      "text": "做复盘时，我会保留修改前后的两个版本。",
+      "replyTo": null,
+      "kind": "text"
+    },
+    {
+      "id": "m06",
+      "role": "teacher",
+      "speaker": "讲师甲",
+      "time": "2026-12-21T09:11:00+08:00",
+      "text": "这样下次能看出哪一处修改起了作用。",
+      "replyTo": null,
+      "kind": "text"
+    },
+    {
+      "id": "m07",
+      "role": "teacher",
+      "speaker": "讲师甲",
+      "time": "2026-12-21T10:20:00+08:00",
+      "text": "我为什么会在录制前先读一遍脚本？",
+      "replyTo": null,
+      "kind": "text"
+    },
+    {
+      "id": "m08",
+      "role": "teacher",
+      "speaker": "讲师甲",
+      "time": "2026-12-21T10:21:00+08:00",
+      "text": "读出声，才能发现哪些句子说起来拗口。",
+      "replyTo": "m07",
+      "kind": "quote"
+    }
+  ]
+}

@@ -16,6 +16,7 @@ dist/
 playwright-report/
 .worktrees/
 .DS_Store
+/.local-backups/
 
 # 本机的历史项目和个人参赛材料
 /*（已归档）/

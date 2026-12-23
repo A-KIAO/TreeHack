@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "a01",
+      "assetType": "student_qa",
+      "title": "新手第一次用 AI 写周报",
+      "question": {
+        "messageId": "m01",
+        "text": "第一次用 AI 写周报，要学三个工具吗？"
+      },
+      "answers": [
+        {
+          "messageId": "m03",
+          "text": "第一次做，先用一个工具就够了。"
+        },
+        {
+          "messageId": "m04",
+          "text": "先把本周做过的事列出来。"
+        }
+      ],
+      "contextIds": [
+        "m01",
+        "m03",
+        "m04"
+      ],
+      "editorNote": "只适用于第一次尝试的学员。m02 是另一人的插话。"
+    },
+    {
+      "id": "a02",
+      "assetType": "teacher_share",
+      "title": "复盘时保留两个版本",
+      "question": null,
+      "answers": [
+        {
+          "messageId": "m05",
+          "text": "做复盘时，我会保留修改前后的两个版本。"
+        },
+        {
+          "messageId": "m06",
+          "text": "这样下次能看出哪一处修改起了作用。"
+        }
+      ],
+      "contextIds": [
+        "m05",
+        "m06"
+      ],
+      "editorNote": "讲师个人经验，不能包装成学员提问。"
+    },
+    {
+      "id": "a03",
+      "assetType": "teacher_self_qa",
+      "title": "录制前为什么先朗读脚本",
+      "question": {
+        "messageId": "m07",
+        "text": "我为什么会在录制前先读一遍脚本？"
+      },
+      "answers": [
+        {
+          "messageId": "m08",
+          "text": "读出声，才能发现哪些句子说起来拗口。"
+        }
+      ],
+      "contextIds": [
+        "m07",
+        "m08"
+      ],
+      "editorNote": "讲师自问自答，不计入学员提问人数。"
+    }
+  ]
+}

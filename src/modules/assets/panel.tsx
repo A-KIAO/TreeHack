@@ -7,7 +7,12 @@ import {
   Check,
 } from "lucide-react";
 import { Heading } from "@/components/ui";
-import type { Message, Workspace, Asset } from "@/contracts";
+import {
+  assetLabels,
+  type Message,
+  type Catalog,
+  type Asset,
+} from "@/contracts";
 
 export function Messages({
   items,
@@ -23,7 +28,10 @@ export function Messages({
           <div className="flex items-center gap-2 text-sm mb-1">
             <b className={m.role === "teacher" ? "teacher" : ""}>{m.speaker}</b>
             <span className="muted">
-              {m.time.slice(11, 16)}　#{m.id}
+              {m.id.startsWith("edit-")
+                ? ""
+                : m.time.slice(5, 16).replace("T", " ")}
+              　#{m.id}
             </span>
             {m.replyTo && <span className="muted">回复 #{m.replyTo}</span>}
           </div>
@@ -39,7 +47,7 @@ export function Sources({
   topicId,
   focus,
 }: {
-  data: Workspace;
+  data: Catalog;
   topicId: string;
   focus?: string[];
 }) {
@@ -53,7 +61,11 @@ export function Sources({
       <p className="mb-2 font-semibold">{topic.title}</p>
       <p className="muted mb-4">
         {data.messages.source.groupName} · {messages[0].time.slice(0, 10)} ·
-        模拟数据
+        {data.messages.source.platform === "shiju_excerpt"
+          ? "团队提供，未独立核对原 PDF"
+          : data.messages.source.mode === "mock"
+            ? "模拟数据"
+            : "本机文件导入"}
       </p>
       <Messages
         items={messages}
@@ -69,16 +81,25 @@ export function Sources({
 export function Connection({
   data,
   next,
+  imports,
 }: {
-  data: Workspace;
+  imports?: React.ReactNode;
+  data: Catalog;
   next: () => void;
 }) {
   return (
     <>
       <Heading
         title="社群接入"
-        detail="当前使用本地模拟消息，尚未连接真实社群。"
+        detail={
+          data.messages.source.platform === "shiju_excerpt"
+            ? "课程节选与编导设问，未读取社群历史。"
+            : imports
+              ? "选择已获授权的文件，在本机核对来源。不会自动读取微信或调用模型。"
+              : "当前使用本地模拟消息，尚未连接真实社群。"
+        }
       />
+      {imports}
       <section className="card pad mb-5">
         <div className="flex items-center gap-3 flex-wrap">
           <span className="tile blue">
@@ -98,7 +119,12 @@ export function Connection({
       </section>
       <section className="card pad">
         <h2 className="row-title">
-          <Database /> 模拟群聊
+          <Database />{" "}
+          {data.messages.source.platform === "shiju_excerpt"
+            ? "节选与设问"
+            : data.messages.source.mode === "mock"
+              ? "模拟群聊"
+              : "导入原话"}
         </h2>
         <Messages items={data.messages.items} />
       </section>
@@ -111,7 +137,7 @@ export function Library({
   inspect,
   topics,
 }: {
-  data: Workspace;
+  data: Catalog;
   inspect: (asset: Asset) => void;
   topics: (a: string) => void;
 }) {
@@ -120,7 +146,15 @@ export function Library({
       <Heading
         title="内容资产"
         detail={
-          "已整理 " + data.assets.items.length + " 组模拟问答，可回查原始发言。"
+          data.messages.source.platform === "shiju_excerpt"
+            ? "根据课程节选拟写问题，点查看原话可核对页码。"
+            : data.batchId
+              ? "本批共 " +
+                data.assets.items.length +
+                " 条素材。请核对出处，再选择一条开始创作。"
+              : "已整理 " +
+                data.assets.items.length +
+                " 组模拟问答，可回查原始发言。"
         }
       />
       <div className="cards-grid">
@@ -133,10 +167,21 @@ export function Library({
               </span>
               <span className="muted flex items-center gap-1">
                 <Check size={14} />
-                {a.answers.length} 条回复
+                {a.answers.length}{" "}
+                {data.messages.source.platform === "shiju_excerpt"
+                  ? "条节选"
+                  : data.batchId
+                    ? "条原话"
+                    : "条回复"}
               </span>
             </div>
-            <h3 className="my-4">{a.question.text}</h3>
+            {a.assetType && (
+              <span className="mt-4 muted">{assetLabels[a.assetType]}</span>
+            )}
+            {a.question && <h3 className="my-4">{a.question.text}</h3>}
+            {a.editorNote && (
+              <p className="muted my-2">编辑备注 · {a.editorNote}</p>
+            )}
             <p className="blockquote flex-1">
               {a.answers.map((answer) => answer.text).join("")}
             </p>
@@ -146,7 +191,7 @@ export function Library({
                 查看原话
               </button>
               <button className="link" onClick={() => topics(a.id)}>
-                相关选题 <ArrowRight />
+                {data.batchId ? "选题创作" : "相关选题"} <ArrowRight />
               </button>
             </div>
           </article>

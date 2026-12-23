@@ -34,7 +34,9 @@ export function Modal({
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
-    el.querySelector("input")?.focus();
+    el.querySelector<HTMLInputElement>(
+      'input[type="password"],input[type="search"]',
+    )?.focus({ preventScroll: true });
     return () => el.close();
   }, []);
   return (
