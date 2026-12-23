@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>企察 AI · 企业诊断工作台</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23254ded'/%3E%3Cpath fill='white' d='M6 22V12L16 6l10 6v10l-4-2v-6l-6-3-6 3v6zm7 4v-9l3-2 3 2v9l-3 2z'/%3E%3C/svg%3E">
+  <script defer src="classifier.js"></script>
+  <script defer src="diagnosis.js"></script>
+  <script defer src="report.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="shell bar">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" width="37" height="37" aria-hidden="true">
+        <path fill="#204cea" d="m20 1 16.5 9.4v18.5L30 32.6V14.2l-10-5.7-10 5.7v11.6l7 4V16.6l6-3.5v24.4l-3 1.7L3.5 29.5V10.4Z"/>
+        <path fill="#77aeff" d="M3.5 10.4 20 1l6.5 3.7L10 14.2Z"/>
+        <path fill="#3884ff" d="m30 25 8 4.6v7.1l-8-4.6Z"/>
+      </svg>
+      <span>企察 <b>AI</b></span>
+    </div>
+    <span class="divider"></span><span class="product">企业诊断工作台</span>
+    <div class="spacer"></div>
+    <span class="local"><i data-icon="shield"></i>本地分析</span>
+    <span class="divider right"></span>
+    <button class="link muted" id="help"><i data-icon="book"></i>使用指南</button>
+  </div>
+</header>
+<main class="shell">
+  <div class="heading">
+    <div><h1>企业机会诊断</h1><p>从访谈中识别 AI 优化机会，确定第一个值得试点的项目。</p></div>
+    <div class="actions">
+      <button class="btn white" id="new"><i data-icon="plus"></i>新建诊断</button>
+      <button class="btn primary" id="export" disabled><i data-icon="download"></i>导出报告</button>
+    </div>
+  </div>
+  <div class="layout">
+    <section class="paper editor" aria-labelledby="source-title">
+      <div class="panel-title">
+        <h2 id="source-title"><i data-icon="file"></i>访谈纪要</h2>
+        <button class="link" id="upload"><i data-icon="upload"></i>导入文件</button>
+        <input type="file" id="file" accept=".txt,.md,text/plain,text/markdown" hidden>
+      </div>
+      <div class="picker">
+        <button id="examples" class="pick" aria-controls="options" aria-expanded="false">
+          <i data-icon="building"></i><span id="source"></span><span id="demo" class="demo">模拟样例</span>
+          <i data-icon="down"></i>
+        </button>
+        <div id="options" class="menu" hidden></div>
+      </div>
+      <div class="input-wrap">
+        <textarea id="memo" aria-label="企业访谈原文" spellcheck="false" maxlength="30000" placeholder="粘贴企业负责人的访谈，写清谁在做什么、花多久、有哪些资料和限制。"></textarea>
+        <div class="under">
+          <span id="count"></span>
+          <button id="clear" class="link muted" type="button"><i data-icon="trash"></i>清空</button>
+        </div>
+      </div>
+      <button class="btn primary run" id="run"><i data-icon="spark"></i><span>开始诊断</span></button>
+      <p class="footnote"><i data-icon="lock"></i>访谈仅在此页面处理，关闭后不保留</p>
+    </section>
+    <section id="result" aria-label="诊断结果" aria-live="polite">
+      <p id="change" hidden></p>
+      <article class="feature" id="feature">
+        <img src="chart.svg" alt="" class="art">
+        <div class="highlight"><i data-icon="flag"></i>优先试点</div>
+        <h2 id="lead"></h2>
+        <p id="reason"></p>
+        <button id="open-pilot" class="link"><span>查看试点方案</span><i data-icon="arrow"></i></button>
+      </article>
+      <div class="paper opportunities" id="opportunities">
+        <div class="panel-title">
+          <h2><i data-icon="layers"></i>优化机会<span id="amount"></span></h2>
+          <button class="link muted" id="method">排序依据<i data-icon="info"></i></button>
+        </div>
+        <div class="columns" aria-hidden="true"><span>排名</span><span>优化项目</span><span>预计见效</span><span>实施难度</span><span></span></div>
+        <div id="list"></div>
+      </div>
+      <section class="paper blank" id="empty" hidden>
+        <i data-icon="scan"></i><h2 id="empty-title"></h2><p id="empty-hint"></p>
+        <button class="btn white" id="restore">载入电商样例</button>
+      </section>
+    </section>
+  </div>
+  <footer>
+    <span>本地分类与规则分析 · 见效与难度为初步估计，请与企业核实</span>
+    <button id="assist" class="link muted"><i data-icon="spark"></i>用 AI 整理访谈</button>
+  </footer>
+</main>
+<dialog id="modal" aria-labelledby="modal-title">
+  <header><h2 id="modal-title"></h2><button id="close" aria-label="关闭" class="link muted"><i data-icon="close"></i></button></header>
+  <div id="body"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>请启用 JavaScript 后重新打开这个本地网页。</noscript>
+</body>
+</html>

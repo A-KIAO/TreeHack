@@ -1,0 +1,63 @@
+diff --git a/.superpowers/sdd/2026-12-22-qicha/pre-limits.js b/web/diagnosis.js
+index ef2c3d4..efdecc0 100644
+--- a/.superpowers/sdd/2026-12-22-qicha/pre-limits.js
++++ b/web/diagnosis.js
+@@ -67,8 +67,10 @@
+   const duration = /(?:约|大约|大概|至少|将近|超过|近|不到)?\s{0,5}(\d{1,5}(?:\.\d{1,2})?|[零一二两三四五六七八九十半]{1,3})(?:\s{0,3}[-~至到]\s{0,3}[\d一二两三四五六七八九十]{1,5})?\s{0,5}(?:个半?)?\s{0,5}(小时|钟头|分钟)半?(?:左右|上下)?/
+ 
+   function isRestricted(part) {
+-    const approval = /(?:需|要|须|经|由|待)[^已]{0,10}(?:批准|审批|审核|核准)|(?:批准|审批|审核|核准).{0,5}(?:才能|才可|方可)/
+-    return restriction.test(part) || (/(?:回[复答]|答复|外发|发送|发消息|直回)/.test(part) && approval.test(part))
++    // 审批需修饰答复动作，不能由同句中的退款审批等业务要求触发。
++    const approval = /(?:回[复答]|答复|外发|发送|发消息|直回)(?:客户|用户|咨询|消息)?(?:前|时)?(?:必须|需要|需|须|要先|要经|由|待)[^且已]{0,8}(?:批准|审批|审核|核准)/
++    const afterApproval = /(?:批准|审批|审核|核准)(?:通过|后|通过后)?(?:才能|才可|方可).{0,6}(?:回[复答]|答复|外发|发送|发消息|直回)/
++    return restriction.test(part) || approval.test(part) || afterApproval.test(part)
+   }
+ 
+   function isTimeSupplement(part) {
+@@ -92,7 +94,7 @@
+           else if (/报表|周报|销售数据/.test(part)) facts.report.push(part)
+         }
+         // 保留整条证据，只在转折两侧未受禁令修饰的部分查找现有工作。
+-        const action = limited ? part.split(/但是?|不过|然而|可是/).find(s => s && !isRestricted(s)) : part
++        const action = limited ? part.split(/但是?|不过|然而|可是|并?且/).find(s => s && !isRestricted(s)) : part
+         if (!action || inactive.test(action)) continue
+         const ids = Object.keys(pilots).filter(id => pilots[id].matches.test(action))
+         const target = ids.length ? tasks : inferred
+@@ -142,7 +144,7 @@
+   function recommend(id, work, extra) {
+     const quotes = [...new Set([...work, ...extra])]
+     const context = quotes.join('，')
+-    const unreviewed = id === 'support' && quotes.some(q => /(?:未|没|待|尚无).{0,4}审核|审核.{0,8}(?:未|没|没有|不)通过/.test(q))
++    const unreviewed = id === 'support' && quotes.some(q => /(?:未|没|待|尚无).{0,4}审核|审核.{0,8}(?:未|没|没有|不)通过|(?:话术|知识库|标准答案)(?:还|仍)?(?:需要|必须|须|需).{0,6}审核/.test(q))
+     const restricted = id === 'support' && (unreviewed || quotes.some(isRestricted))
+     const pilot = restricted ? draft : pilots[id]
+     let { title, reason } = pilot
+diff --git a/.superpowers/sdd/2026-12-22-qicha/pre-limits-class.js b/tests/classifier.test.js
+index 73f122b..bd09e0c 100644
+--- a/.superpowers/sdd/2026-12-22-qicha/pre-limits-class.js
++++ b/tests/classifier.test.js
+@@ -71,6 +71,23 @@ test('已审核的资料不能让同句的实际答复工作消失', () => {
+   assert.match(items[0].title, /自动答复/)
+ })
+ 
++for (const [condition, title] of [
++  ['话术需要审核', '客服答复草稿'],
++  ['客户要求退款审批加急', '客服常见问题自动答复'],
++  ['对外回复须经主管批准', '客服答复草稿']
++]) {
++  test('审批对象不应掩盖已在做的客服工作 ' + condition, () => {
++    const text = '客服每天回答咨询且' + condition
++    const { items } = analyze(text + '。')
++    assert.deepEqual(items.map(x => x.title), [title])
++    assert.deepEqual(items[0].quotes, [text])
++  })
++}
++
++test('仅有答复审批要求并不代表存在实际客服任务', () => {
++  assert.deepEqual(analyze('客服回复客户须经主管审批。').items, [])
++})
++
+ test('清点有没有少发是实际工作，否定清点则放弃推断', () => {
+   const { items } = analyze('仓库每天收货时清点有没有少发。')
+   assert.deepEqual(items.map(x => x.id), ['orders'])
