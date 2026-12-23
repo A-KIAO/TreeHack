@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "mode": "mock",
+    "platform": "demo",
+    "groupId": "group01",
+    "groupName": "AI 实战训练营 · 第三期"
+  },
+  "items": [
+    {
+      "id": "m01",
+      "role": "system",
+      "speaker": "系统",
+      "time": "2026-12-21T19:31:00+08:00",
+      "text": "今晚 19:30 开始答疑，请大家提前准备问题。",
+      "replyTo": null
+    },
+    {
+      "id": "m02",
+      "role": "student",
+      "speaker": "学员甲",
+      "time": "2026-12-21T19:32:00+08:00",
+      "text": "我收藏了好多 AI 工具，一到写周报还是不知道用哪个，怎么办？",
+      "replyTo": null
+    },
+    {
+      "id": "m03",
+      "role": "student",
+      "speaker": "学员乙",
+      "time": "2026-12-21T19:33:00+08:00",
+      "text": "明天的直播会有回放吗？",
+      "replyTo": null
+    },
+    {
+      "id": "m04",
+      "role": "teacher",
+      "speaker": "林老师",
+      "time": "2026-12-21T19:34:00+08:00",
+      "text": "先把上周的工作记录找出来。",
+      "replyTo": "m02"
+    },
+    {
+      "id": "m05",
+      "role": "teacher",
+      "speaker": "林老师",
+      "time": "2026-12-21T19:35:00+08:00",
+      "text": "挑一件最难讲清楚的事，让 AI 帮你把过程和结果分开。",
+      "replyTo": "m02"
+    },
+    {
+      "id": "m06",
+      "role": "student",
+      "speaker": "学员丙",
+      "time": "2026-12-21T19:36:00+08:00",
+      "text": "AI 写出来的文案总有一股机器味，怎么改？",
+      "replyTo": null
+    },
+    {
+      "id": "m07",
+      "role": "teacher",
+      "speaker": "林老师",
+      "time": "2026-12-21T19:37:00+08:00",
+      "text": "挑一段你平时发给朋友的语音，转成文字给它看。",
+      "replyTo": "m06"
+    },
+    {
+      "id": "m08",
+      "role": "teacher",
+      "speaker": "林老师",
+      "time": "2026-12-21T19:38:00+08:00",
+      "text": "再让它只改第一段，看看你自己会不会这样说。",
+      "replyTo": "m06"
+    },
+    {
+      "id": "m09",
+      "role": "student",
+      "speaker": "学员丁",
+      "time": "2026-12-21T19:39:00+08:00",
+      "text": "我记了好多会议笔记，回头看却不知道下一步做什么。",
+      "replyTo": null
+    },
+    {
+      "id": "m10",
+      "role": "teacher",
+      "speaker": "林老师",
+      "time": "2026-12-21T19:40:00+08:00",
+      "text": "散会前留两分钟，只记三件事：谁来做、做什么、哪天交。",
+      "replyTo": "m09"
+    },
+    {
+      "id": "m11",
+      "role": "student",
+      "speaker": "学员甲",
+      "time": "2026-12-21T19:41:00+08:00",
+      "text": "想做短视频，选题从哪儿找？",
+      "replyTo": null
+    },
+    {
+      "id": "m12",
+      "role": "teacher",
+      "speaker": "林老师",
+      "time": "2026-12-21T19:42:00+08:00",
+      "text": "翻翻这周的群聊，把三个不同的人都问过的那个问题找出来。",
+      "replyTo": "m11"
+    },
+    {
+      "id": "m13",
+      "role": "student",
+      "speaker": "学员乙",
+      "time": "2026-12-21T19:43:00+08:00",
+      "text": "今天试了好几个提示词，下次还得从头写吗？",
+      "replyTo": null
+    },
+    {
+      "id": "m14",
+      "role": "teacher",
+      "speaker": "林老师",
+      "time": "2026-12-21T19:44:00+08:00",
+      "text": "留下一条帮你解决了问题的对话。把输入和想要的结果写在一起，下次换掉输入就能再试。",
+      "replyTo": "m13"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "id": "s-t01",
+  "topicId": "t01",
+  "version": 1,
+  "scenes": [
+    {
+      "id": "f01",
+      "kind": "title",
+      "caption": "周报难写，缺的是工具吗？",
+      "narration": "你也收藏了很多 AI 工具，周五打开周报，还是不知道从哪儿写起吗？",
+      "sourceIds": [
+        "m02"
+      ]
+    },
+    {
+      "id": "f02",
+      "kind": "question",
+      "caption": "工具越多，越难开始",
+      "narration": "遇到这个问题，一位学员问老师，到底该用哪个工具写周报？",
+      "sourceIds": [
+        "m02"
+      ]
+    },
+    {
+      "id": "f03",
+      "kind": "quote",
+      "caption": "先把上周的工作记录找出来。",
+      "narration": "先把上周的工作记录找出来。",
+      "sourceIds": [
+        "m04"
+      ]
+    },
+    {
+      "id": "f04",
+      "kind": "steps",
+      "caption": "挑一件事，拆成过程和结果",
+      "narration": "把这周最难讲清楚的一件事挑出来，让 AI 先帮你把做了什么、得到了什么结果分开。",
+      "sourceIds": [
+        "m05"
+      ]
+    },
+    {
+      "id": "f05",
+      "kind": "ending",
+      "caption": "今天先试一件事",
+      "narration": "现在就打开你的工作记录，从那件最难讲清楚的事开始。",
+      "sourceIds": [
+        "m04",
+        "m05"
+      ]
+    }
+  ]
+}
