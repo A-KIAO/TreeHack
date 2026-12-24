@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Sparkles, KeyRound, ShieldCheck } from "lucide-react";
 import { Modal } from "./ui";
 import {
@@ -9,6 +9,11 @@ import {
   type RewriteScope,
   type Style,
 } from "../lib/ai-input.ts";
+import {
+  forgetProviderKey,
+  loadProviderKey,
+  rememberProviderKey,
+} from "../lib/api-key-session.ts";
 import { ScriptSchema, type Script } from "@/contracts";
 
 function inScope(original: Script, next: Script, scope: RewriteScope) {
@@ -58,10 +63,13 @@ export function RewriteButton({
   } | null>(null);
   const control = useRef<AbortController | null>(null);
   const selected = providers[provider];
+  useEffect(() => {
+    setKey(loadProviderKey(provider));
+  }, [provider]);
   function reset() {
     control.current?.abort();
     control.current = null;
-    setKey("");
+    setKey(loadProviderKey(provider));
     setConsent(false);
     setResult(null);
     setError("");
@@ -123,7 +131,6 @@ export function RewriteButton({
       if (!c.signal.aborted) setError("请求没有完成，请检查本机服务。");
     } finally {
       if (!c.signal.aborted) {
-        setKey("");
         setConsent(false);
         setWaiting(false);
       }
@@ -143,6 +150,7 @@ export function RewriteButton({
         }
         onClick={() => {
           setScope(firstEditable);
+          setKey(loadProviderKey(provider));
           setOpen(true);
         }}
       >
@@ -293,11 +301,27 @@ export function RewriteButton({
                     disabled={waiting}
                     maxLength={256}
                     value={key}
-                    onChange={(e) => setKey(e.target.value)}
+                    onChange={(e) => {
+                      setKey(e.target.value);
+                      rememberProviderKey(provider, e.target.value);
+                    }}
                   />
                 </label>
+                {key && (
+                  <button
+                    type="button"
+                    className="link"
+                    disabled={waiting}
+                    onClick={() => {
+                      forgetProviderKey(provider);
+                      setKey("");
+                    }}
+                  >
+                    清除本页记住的密钥
+                  </button>
+                )}
                 <p className="muted">
-                  只在本机转发给所选平台。完成、切换模型或关闭时清空，不写入工作台数据库。
+                  只在本机转发给所选平台。密钥只记在当前标签页，关闭标签页或清除后失效，不写入工作台数据库。
                 </p>
                 <details className="ai-payload">
                   <summary>查看将发送的分镜文字 · V{script.version}</summary>

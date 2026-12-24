@@ -271,28 +271,20 @@ export function Workbench({
       )}
       <aside>
         <div className="brand">
-          <svg
-            width="36"
-            height="36"
-            viewBox="0 0 40 40"
-            fill="none"
-            aria-hidden
-          >
-            <path
-              d="M3 13C3 7 8 3 14 3H27C33 3 37 8 37 14V25C37 31 33 35 27 35H16L9 39V34C5 32 3 29 3 24Z"
-              fill="#425AF8"
-            />
-            <path d="M11 16L19 12L28 16L19 20Z" fill="white" />
-            <path
-              d="M11 22L19 26L28 22"
-              stroke="white"
-              strokeWidth="3.3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <strong>拾句</strong>
-          <span>Studio</span>
+          <img
+            className="brand-full"
+            src="/brand.svg"
+            alt="拾句 Studio"
+            width="148"
+            height="33"
+          />
+          <img
+            className="brand-mark"
+            src="/brand-mark.svg"
+            alt="拾句 Studio"
+            width="44"
+            height="30"
+          />
           <button
             className="icon phone ml-auto"
             aria-label="关闭导航"

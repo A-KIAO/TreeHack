@@ -43,6 +43,8 @@ class DesktopRelease(unittest.TestCase):
         self.assertEqual(sum(k.endswith(".m4a") for k in files), 3)
         for key in ("studio.glsl", "qa_check.py", "audio_track.py", "server.py"):
             self.assertIn("engine/" + key, files)
+        for key in ("app/public/brand.svg", "app/public/brand-mark.svg"):
+            self.assertIn(key, files)
         for dest, source in files.items():
             self.assertTrue(source.is_file() and source.stat().st_size > 0)
             self.assertTrue(dest.startswith(("engine/", "app/public/")))

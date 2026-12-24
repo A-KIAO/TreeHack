@@ -189,7 +189,13 @@ try {
     .filter({ hasText: /范围|越界/ })
     .waitFor();
   assert.equal(await ending.inputValue(), manualEnding);
-  assert.equal(await keyInput.inputValue(), "");
+  assert.equal(await keyInput.inputValue(), fakeKey);
+  assert.equal(
+    await page.evaluate(() =>
+      sessionStorage.getItem("shiju:model-key:deepseek"),
+    ),
+    fakeKey,
+  );
   await keyInput.fill(fakeKey);
   await consent.check();
   await button("生成建议").click();
@@ -207,15 +213,20 @@ try {
   assert.equal(await ending.inputValue(), manualEnding);
   assert.ok(await button("保存草稿").isDisabled());
   await button("AI 改稿").click();
+  assert.equal(await keyInput.inputValue(), fakeKey);
   await keyInput.fill(fakeKey);
   await consent.check();
   await button("生成建议").click();
   await button("采纳到草稿").waitFor();
-  assert.ok(
-    !(await page.evaluate(
-      (k) => JSON.stringify([localStorage, sessionStorage]).includes(k),
-      fakeKey,
-    )),
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("shiju:model-key:deepseek")),
+    null,
+  );
+  assert.equal(
+    await page.evaluate(() =>
+      sessionStorage.getItem("shiju:model-key:deepseek"),
+    ),
+    fakeKey,
   );
   await button("采纳到草稿").click();
   assert.deepEqual(await readScript(), saved);
@@ -397,12 +408,22 @@ try {
   await checkWidth();
   await button("AI 改稿").click();
   await checkWidth();
-  assert.equal(await keyInput.inputValue(), "");
+  assert.equal(await keyInput.inputValue(), fakeKey);
   await snap("ai-mobile");
   await keyInput.fill(fakeKey);
   await page.keyboard.press("Escape");
   await button("AI 改稿").click();
+  assert.equal(await keyInput.inputValue(), fakeKey);
+  await page
+    .getByRole("button", { name: "清除本页记住的密钥", exact: true })
+    .click();
   assert.equal(await keyInput.inputValue(), "");
+  assert.equal(
+    await page.evaluate(() =>
+      sessionStorage.getItem("shiju:model-key:deepseek"),
+    ),
+    null,
+  );
   assert.equal(requests, 3);
   await page.keyboard.press("Escape");
   await button("打开导航").click();
@@ -642,7 +663,7 @@ try {
   await button("生成选题").click();
   await page.getByRole("radio", { name: "标题 B" }).check();
   await button("AI 起稿").click();
-  assert.equal(await keyInput.inputValue(), "");
+  assert.equal(await keyInput.inputValue(), fakeKey);
   assert.ok(await button("生成脚本").isDisabled());
   await provider.selectOption("qwen");
   await keyInput.fill(fakeKey);
@@ -661,6 +682,10 @@ try {
     material.quote,
   );
   assert.ok(!readFileSync(process.env.WORKBENCH_DB).includes(fakeKey));
+  assert.equal(
+    await page.evaluate(() => sessionStorage.getItem("shiju:model-key:qwen")),
+    fakeKey,
+  );
   console.log(
     "创作模型流程通过 · 模拟 DeepSeek 选题、千问起稿、两次授权与原话回填",
   );
@@ -1106,7 +1131,7 @@ try {
   assert.equal(invalid.status(), 400);
   assert.deepEqual(errors, []);
   console.log(
-    "通过 · 桌面与手机导航、引用、草稿持久化、改稿模拟、密钥清空、脚本导出、选题切换、搜索及非法请求",
+    "通过 · 桌面与手机导航、引用、草稿持久化、改稿模拟、密钥本页复用与清除、脚本导出、选题切换、搜索及非法请求",
   );
 } catch (error) {
   console.error(error);

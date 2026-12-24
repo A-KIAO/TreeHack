@@ -10,6 +10,11 @@ import {
 import { Modal } from "../../components/ui";
 import { providers, type Provider } from "../../lib/ai-input.ts";
 import {
+  forgetProviderKey,
+  loadProviderKey,
+  rememberProviderKey,
+} from "../../lib/api-key-session.ts";
+import {
   assetLabels,
   type Asset,
   type Workspace,
@@ -76,6 +81,9 @@ function RequestForm({
     [error, setError] = useState("");
   const control = useRef<AbortController | null>(null);
   useEffect(() => () => control.current?.abort(), []);
+  useEffect(() => {
+    setKey(loadProviderKey(provider));
+  }, [provider]);
   const brief = selection
     ? scriptBrief(asset, selection.idea, selection.pick)
     : undefined;
@@ -86,7 +94,6 @@ function RequestForm({
     control.current = c;
     setWaiting(true);
     setError("");
-    setKey("");
     setOk(false);
     try {
       const reply = await submit(
@@ -141,12 +148,28 @@ function RequestForm({
           autoComplete="off"
           aria-label="API Key"
           value={key}
-          onChange={(e) => setKey(e.target.value)}
+          onChange={(e) => {
+            setKey(e.target.value);
+            rememberProviderKey(provider, e.target.value);
+          }}
           maxLength={256}
           disabled={waiting}
-          placeholder="仅本次请求使用"
+          placeholder="在当前标签页内记住，关闭标签页清除"
         />
       </label>
+      {key && (
+        <button
+          type="button"
+          className="link"
+          disabled={waiting}
+          onClick={() => {
+            forgetProviderKey(provider);
+            setKey("");
+          }}
+        >
+          清除本页记住的密钥
+        </button>
+      )}
       <details className="ai-payload" open>
         <summary>核对发送内容</summary>
         <p>
@@ -171,7 +194,7 @@ function RequestForm({
         )}
       </details>
       <p className="muted">
-        本次仅发送以上素材与创作要求。已遮盖常见联系方式，请核对其余隐私。切换、提交或关闭时清空密钥。
+        本次仅发送以上素材与创作要求。已遮盖常见联系方式，请核对其余隐私。密钥只记在当前标签页，关闭标签页或清除后失效，不写入本机数据库。
       </p>
       <label className="consent">
         <input

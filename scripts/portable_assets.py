@@ -30,7 +30,11 @@ def video_assets(root):
         ["node", "--input-type=module", "-e", script], cwd=root, encoding="utf8",
     ))
     engine = root / ".data/shiju-engine-v07"
-    result = {"app/public/creative-flow.svg": root / "public/creative-flow.svg"}
+    result = {
+        "app/public/creative-flow.svg": root / "public/creative-flow.svg",
+        "app/public/brand.svg": root / "public/brand.svg",
+        "app/public/brand-mark.svg": root / "public/brand-mark.svg",
+    }
     for name in manifest["motionFiles"]:
         if Path(name).name != name or Path(name).suffix not in {
             ".py", ".glsl", ".m4a", ".html", ".json", ".txt"

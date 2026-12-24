@@ -125,6 +125,26 @@ aside {
   color: var(--accent);
   margin: 3px 0 0 -4px;
 }
+.brand .brand-full {
+  display: block;
+  flex: none;
+  width: 148px;
+  height: auto;
+}
+.brand .brand-mark {
+  display: none;
+  flex: none;
+  width: 44px;
+  height: auto;
+}
+@media (min-width: 901px) {
+  .mini .brand .brand-full {
+    display: none;
+  }
+  .mini .brand .brand-mark {
+    display: block;
+  }
+}
 .nav-item {
   display: flex;
   align-items: center;

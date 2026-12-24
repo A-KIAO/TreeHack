@@ -73,6 +73,12 @@ try {
     await guide.waitFor();
   };
   await page.goto(url, { waitUntil: "networkidle" });
+  assert.ok(
+    await page
+      .locator("img.brand-full")
+      .evaluate((img) => img.complete && img.naturalWidth > 0),
+    "品牌 logo 应正常加载",
+  );
   assert.equal(await guide.count(), 1, "新用户需要直接看到简短步骤");
   assert.equal(await guide.getByRole("listitem").count(), 3);
   assert.equal(await page.getByRole("dialog").count(), 0);
@@ -203,6 +209,15 @@ try {
   await button("确认审核通过").click();
   await guide.getByRole("button", { name: "前往视频中心" }).click();
   await button("预览分镜").waitFor();
+  assert.equal(
+    await page.getByText("脚本已修改，请返回改稿并审核当前版本。").count(),
+    0,
+    "确认审核后不应继续显示未审核提示",
+  );
+  assert.ok(
+    await button("生成视频").isEnabled(),
+    "确认审核后应可直接生成视频",
+  );
   await button("跳过引导").click();
   await page.reload({ waitUntil: "networkidle" });
   assert.equal(await demo.count(), 0, "复审后仍保留导入稿");

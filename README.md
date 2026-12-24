@@ -8,14 +8,16 @@
 
 ## 队友怎样使用
 
-v0.7.0 电脑体验版见[快速上手](docs/拾句Studio-电脑端快速上手.md)。选一份下载，完整解压到新目录，保留旧版及其数据。首页可选「用示例做视频」或「导入自己的素材」。两端均支持内置模拟数据、已授权明文文件及双文件导入，也随包携带原样 wechat-reader 和「微信历史读取」入口（实验接入，须由本人确认授权与风控）。
+v0.8.0 电脑体验版见[快速上手](docs/拾句Studio-电脑端快速上手.md)。选一份下载，完整解压到新目录，保留旧版及其数据。首页有三步引导，可选「用示例做视频」或「导入自己的素材」。视频中心使用 Motion 0.7，支持 720p/1080p、六种风格、配乐或静音。两端均支持内置模拟数据、已授权明文文件、双文件导入及「微信历史读取」（随包携带原样 wechat-reader，实验接入，须由本人确认授权与风控）。
 
 | 电脑 | 体验包 | 解压后双击 | 核验范围 |
 | --- | --- | --- | --- |
-| Windows x64 | [v0.7.0 ZIP](dist/拾句Studio-Windows-x64-v0.7.0.zip) · [SHA-256](dist/拾句Studio-Windows-x64-v0.7.0.sha256.txt) | `启动拾句.cmd` | 已用包内启动程序重跑启动、出片含音轨、改稿和重启回查，并确认「微信历史读取」入口可打开。真实微信读取未测。 |
-| Mac Apple 芯片（M 系列） | [v0.7.0 ZIP](dist/拾句Studio-macOS-arm64-v0.7.0.zip) · [SHA-256](dist/拾句Studio-macOS-arm64-v0.7.0.sha256.txt) | `启动拾句.command` | 已检查芯片架构、执行权限和动态库依赖；含微信读取入口与读取器。尚未在 Mac 实机上运行。 |
+| Windows x64 | [v0.8.0 ZIP](dist/拾句Studio-Windows-x64-v0.8.0.zip) · [SHA-256](dist/拾句Studio-Windows-x64-v0.8.0.sha256.txt) | `启动拾句.cmd` | 已在全新解压目录用包内启动程序实跑 Motion 0.7 的启动、出片含音轨、改稿和重启回查，并确认「微信历史读取」入口。真实微信读取未测。 |
+| Mac Apple 芯片（M 系列，macOS 13.5+） | [v0.8.0 ZIP](dist/拾句Studio-macOS-arm64-v0.8.0.zip) · [SHA-256](dist/拾句Studio-macOS-arm64-v0.8.0.sha256.txt) | `启动拾句.command` | 已静态检查芯片架构、依赖版本、执行权限及 Motion 0.7 资源；含微信读取入口与读取器。尚未在 Mac 实机上运行。 |
 
 需要用自己的微信历史时，Windows 双击解压目录里的 `连接微信.cmd`，Apple 芯片 Mac 双击 `连接微信.command`，按读取器向导本人确认授权后重启工作台，再从首页「导入自己的素材 → 微信历史读取」进入。完整步骤见[快速上手](docs/拾句Studio-电脑端快速上手.md#读取自己的微信历史可选)。
+
+已由团队验收的 v0.7.0 旧包仍保留在 `dist`，可回退；升级请解压到新目录，切勿覆盖旧稿和作品数据。
 
 ### 旧版 v0.6.4 使用说明（仅旧包）
 
@@ -46,7 +48,7 @@ npm run dev
 2. 在「智能选题」查看依据，点选一个题目。已有草稿自动恢复，新选题按原话生成固定结构的起稿示例。工作台的「脚本草稿」卡片和侧栏同名入口进入独立列表，支持按标题或素材搜索、查看原话与继续编辑。课程和模拟问答草稿分开列出，两类都有草稿时可在列表切换。
 3. 在「脚本创作」查看分镜出处，改一句旁白并保存。直引只读。刷新后点「继续编辑」，核对版本和内容。
 4. 保存手改内容，打开「AI 改稿」。默认选中第一幕可编辑内容，可换成任意非直引分镜，也可以主动选「整稿」。单幕只发送该幕文字，整稿也会跳过讲师原话。每次重新打开都恢复单幕模式。
-   选择 [DeepSeek Flash](https://api-docs.deepseek.com/zh-cn/)（默认）或[阿里云百炼北京地域的千问 Plus](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)。输入对应平台的 API Key，展开核对本次发送的分镜和费用后点「生成建议」。切换范围或平台会清空密钥和同意状态。选「保留原稿」会放弃建议。选「采纳到草稿」后仍需点「保存草稿」才会更新版本。没有密钥时仍可手改和渲染。
+   选择 [DeepSeek Flash](https://api-docs.deepseek.com/zh-cn/)（默认）或[阿里云百炼北京地域的千问 Plus](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)。输入对应平台的 API Key，展开核对本次发送的分镜和费用后点「生成建议」。密钥在当前标签页内记住，后续选题、起稿和改稿无需重填；切换范围或平台仍会重置同意状态。选「保留原稿」会放弃建议。选「采纳到草稿」后仍需点「保存草稿」才会更新版本。没有密钥时仍可手改和渲染。
 5. 在「视频中心」点「预览分镜」核对拆句，再点「生成视频」。完成后可播放，下载视频、封面和发布单。也可用「导出脚本」把 JSON 交给 D。侧栏「接口样例」可下载当前已保存版本的五份 JSON。
 
 ## 从聊天文件到素材
@@ -62,9 +64,9 @@ npm run dev
 
 ### 通过 wechat-reader 读取历史（实验接入）
 
-「导入自己的素材 → 微信历史读取」（也可从侧栏「社群接入」进入）可以调用 wechat-reader v3.1.1（v0.7.0 与旧 v0.6.4 体验包均随包携带原样组件），只读读取单个会话在指定北京时间日期范围内的 `wx read ... --json` 输出。**本接入只按读取器的 JSON 协议和合成样例验证，未在真实微信账号上实机验证。** 安装、授权、取密钥和读取器自身的运行前提都在工作台之外完成，可能有平台风控，请由实际使用者单独确认。
+「导入自己的素材 → 微信历史读取」（也可从侧栏「社群接入」进入）可以调用 wechat-reader v3.1.1（v0.8.0、v0.7.0 与旧 v0.6.4 体验包均随包携带原样组件），只读读取单个会话在指定北京时间日期范围内的 `wx read ... --json` 输出。**本接入只按读取器的 JSON 协议和合成样例验证，未在真实微信账号上实机验证。** 安装、授权、取密钥和读取器自身的运行前提都在工作台之外完成，可能有平台风控，请由实际使用者单独确认。
 
-- **Windows 体验包 v0.7.0 / v0.6.4**：先退出工作台，双击包根目录的「连接微信.cmd」，按随包 wechat-reader 原版安装向导完成授权（可能重启并重新登录微信、取密钥、首次同步）。完成后重新双击「启动拾句.cmd」，打开「导入自己的素材 → 微信历史读取」（旧版从侧栏「社群接入」进入）；若显示未连接可点「重新检测」。启动脚本 `start.cjs` 会把 `SHIJU_WX_READER` 指向包内 `wechat-reader/`，专用 Python 使用安装脚本生成的 `~/.wxdb/venv`。随包组件原样保留 `LICENSE`（作者信息和许可全文），请勿删改或公开上传。
+- **Windows 体验包 v0.8.0 / v0.7.0 / v0.6.4**：先退出工作台，双击包根目录的「连接微信.cmd」，按随包 wechat-reader 原版安装向导完成授权（可能重启并重新登录微信、取密钥、首次同步）。完成后重新双击「启动拾句.cmd」，打开「导入自己的素材 → 微信历史读取」（旧版从侧栏「社群接入」进入）；若显示未连接可点「重新检测」。启动脚本 `start.cjs` 会把 `SHIJU_WX_READER` 指向包内 `wechat-reader/`，专用 Python 使用安装脚本生成的 `~/.wxdb/venv`。随包组件原样保留 `LICENSE`（作者信息和许可全文），请勿删改或公开上传。
 - **macOS arm64 候选包**：先退出工作台，双击「连接微信.command」运行随包 `wechat-reader/install.sh`。它按官方 macOS 说明可能需要完全磁盘访问权限、官网版微信、重启/重新登录以及联网获取组件；这些由本人确认。完成后重新双击「启动拾句.command」。该包的启动逻辑使用 `python/bin/python3.14` 与 `app/node`，尚未在 Mac 实机验证。
 - 启动前可用 `SHIJU_WX_READER` 指向 `wx.py` 或所在目录，`SHIJU_WX_PYTHON` 指向读取器的专用 Python（可复制 [.env.example](.env.example) 为 `.env.local` 填写）。未设置时只读检查 `WXKIT_HOME`（默认 `~/.wxdb`）下的 `app/wx.py`、`venv` 和安装脚本生成的 `~/.local/bin/wx.cmd`；找不到时页面会给出提示，不会自动安装。
 - 工作台只调用 `wx read <群名或wxid> --since … --until … --all --json`：无 shell、60 秒超时、单次最多 31 天、JSON 上限 8 MiB。它不调用 `wx key`、`wx sync`，不重启微信或发送消息，也没有这些操作的入口。
@@ -103,11 +105,11 @@ npm run dev
 
 ## 本机 AI 和视频服务
 
-每次模型请求只发送给当前选中的一家。改稿时，工作台在服务端读取已保存的脚本，省略讲师直引正文和来源编号，遮盖常见手机号和邮箱。仍须人工去除姓名、群名和其他敏感信息。密钥只用于当次请求，切换平台、关闭或完成时清空，不写入草稿和统计。已发出的请求可能计费，关闭窗口不能撤销平台已处理的请求。密钥仅在本机页面填写，勿发给队友。
+每次模型请求只发送给当前选中的一家。改稿时，工作台在服务端读取已保存的脚本，省略讲师直引正文和来源编号，遮盖常见手机号和邮箱。仍须人工去除姓名、群名和其他敏感信息。密钥只保存在当前浏览器标签页的 `sessionStorage`，同一标签页内的选题、起稿、失败重试和改稿无需重填；关闭标签页会自动清除，也可点「清除本页记住的密钥」。不写入 `localStorage`、草稿、工作台数据库或统计，不跨标签页共享。切换平台会显示该平台在当前标签页已记住的密钥（没有则为空）；Windows 与 Mac 行为相同。已发出的请求可能计费，关闭窗口不能撤销平台已处理的请求。密钥仅在本机页面填写，勿发给队友。
 
 ### 本机源码版视频中心
 
-现有 v0.7.0 体验包仍使用 Motion 0.5。以下步骤适用于源码版。首次准备 Motion 0.7 需要木苏的引擎目录、Python、中文字体和 OpenGL 环境。安装命令只从核对过的目录选取运行文件，在 `.data/shiju-engine-v07/` 中适配出处排版、分稿选择和音轨。原件和 `.data/shiju-engine-v05/` 保留。两个版本使用相同的 Python 依赖，保存在 `.data/engine-venv/`。
+v0.8.0 体验包已使用 Motion 0.7；旧 v0.7.0 仍使用 Motion 0.5，可回退。以下步骤也适用于源码版。首次准备 Motion 0.7 需要木苏的引擎目录、Python、中文字体和 OpenGL 环境。安装命令只从核对过的目录选取运行文件，在 `.data/shiju-engine-v07/` 中适配出处排版、分稿选择和音轨。原件和 `.data/shiju-engine-v05/` 保留。两个版本使用相同的 Python 依赖，保存在 `.data/engine-venv/`。
 
 ```powershell
 npm run engine:setup -- "E:\Downloads\Shiju-Engine-v0.7"
@@ -196,8 +198,8 @@ npm start
 
 ## 重建 Windows 体验包
 
-在干净的 Windows x64 构建目录使用 Node 24、项目匹配的 Python 3.14 x64 运行库和已验证的 v0.5 引擎副本。PowerShell 设置 `$env:SHIJU_PACKAGE="1"` 后运行 `npm run build` 生成 standalone。回到项目根目录执行 `python scripts/pack-windows.py 构建目录 <原样 wechat-reader 目录>`（本机可用 `E:\wechat-reader-v1.1\wechat-reader`，须保留其中的 `LICENSE`）。当前脚本默认生成 v0.7.0 同名 ZIP，`先读我.txt` 来自 `docs/使用说明-Windows.txt`，并带上 `docs/拾句Studio-电脑端快速上手.md`。构建目录只应包含工作台所需文件，不含个人资料、密钥或数据库。打包脚本从根目录读取固定的模拟数据、引擎白名单和 `mocks/import/wechat-reader.json`，并随包写入 `连接微信.cmd` 与原样读取器目录，不带历史作品、临时任务或私有数据。脚本会检查 ZIP 中同时存在编译后的 `/api/materials/wechat` 路由、读取器、连接入口与快速上手，缺项会直接失败。
+在干净的 Windows x64 构建目录使用 Node 24、项目匹配的 Python 3.14 x64 运行库和已核对的 `.data/shiju-engine-v07/` Motion 0.7 资源。PowerShell 设置 `$env:SHIJU_PACKAGE="1"` 后运行 `npm run build` 生成 standalone。回到项目根目录执行 `python scripts/pack-windows.py 构建目录 <原样 wechat-reader 目录>`（本机可用 `E:\wechat-reader-v1.1\wechat-reader`，须保留其中的 `LICENSE`）。脚本按 `package.json` 的版本（当前 v0.8.0）生成同名 ZIP，校验 30 个引擎文件和 6 张风格图，`先读我.txt` 来自 `docs/使用说明-Windows.txt`，并带上 `docs/拾句Studio-电脑端快速上手.md`。构建目录只应包含工作台所需文件，不含个人资料、密钥或数据库。打包脚本还随包写入固定模拟数据、`连接微信.cmd` 与原样读取器目录，不带历史作品、临时任务或私有数据；缺编译后的 `/api/materials/wechat` 路由、读取器、连接入口或快速上手会直接失败。
 
 将原始 ZIP 解压到新的测试目录，用 `node tests/portable.mjs "解压后的Shiju-Studio路径"` 检查包内运行库、渲染、改稿、重启回查、随包读取器文件与状态接口，并点击打开「导入自己的素材 → 微信历史读取」确认读取入口。浏览器测试需要 Chrome 或 Edge。勿用日常工作区测试。当前打包脚本只把读取器原样放入并允许工作台发现，未代替用户授权，也不会在验证里启动读取器安装向导。
 
-macOS 候选包由 `python scripts/pack-macos.py --arch arm64 --build <独立构建目录> --reader <原样 wechat-reader 目录> --node <Node arm64 目录> --python <Python 目录> --sharp <node_modules/@img 目录>` 组装。当前只在 Windows 上做了静态验证：ZIP 可完整读取，`app/node`、Python 与 `libpython` 为 arm64 Mach-O，`.command` 保留可执行位，50 个读取器文件与源目录逐字节一致且没有本机路径泄露。运行时用 Node 24.19.0 darwin-arm64、python-build-standalone 3.14.11（20261215）及 macOS arm64 轮子；`moderngl`/`glcontext`/`numpy`/`Pillow` 按引擎版本，`imageio-ffmpeg` 使用有 arm64 轮子的 0.7.0，sharp 使用 0.35.6 的 darwin-arm64 包。尚未在 macOS 上执行过 `启动拾句.command`，不允许把它写成已通过 Mac 验收。
+macOS 候选包由 `python scripts/pack-macos.py --arch arm64 --build <独立构建目录> --reader <原样 wechat-reader 目录> --node <Node arm64 目录> --python <Python 目录> --sharp <node_modules/@img 目录>` 组装。当前只在 Windows 上做了静态验证：ZIP 可完整读取，`app/node`、Python 与 `libpython` 为 arm64 Mach-O，`.command` 保留可执行位，50 个读取器文件与源目录逐字节一致且没有本机路径泄露。v0.8.0 的 Mac 运行库使用 `test-results/mac-tools/runtimes/arm64-python-v080/python` 对应版本，`imageio-ffmpeg` 为 0.8.1（FFmpeg 二进制需要可执行位），与 Motion 0.7 的 `requirements.txt` 对齐；其余按引擎版本。尚未在 macOS 上执行过 `启动拾句.command`，不允许把它写成已通过 Mac 验收。
