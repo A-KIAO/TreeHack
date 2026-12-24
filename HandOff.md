@@ -2,7 +2,7 @@
 
 ## 1. 现在做什么
 
-赛道五在首轮联调。**v0.8.0 已打包**：Windows x64 与 macOS arm64 两套 ZIP 及各自 SHA-256 已在 `dist`；文件名保留 v0.8.0，旧 v0.7.0（Motion 0.5，由团队实测全部功能正常）与旧数据保留。本机源码版已接入 Motion 0.7，并完成电脑端简短引导和操作入口调整。若离与 Kiao 的最终承诺清单和队友独立验收结果仍待确认。
+赛道五在首轮联调。**v0.8.1 已打包**：Windows x64 与 macOS arm64 两套 ZIP 及各自 SHA-256 已在 `dist`；包含 v0.8.0 的 Motion 0.7、密钥本页复用、新品牌 logo，以及针对导入反馈的修补。旧 v0.8.0 ZIP 已移到 `test-results/release-v080/before-import-ux/`，旧 v0.7.0（Motion 0.5，由团队实测全部功能正常）与旧数据保留。本机源码版已接入 Motion 0.7，并完成电脑端简短引导和操作入口调整。若离与 Kiao 的最终承诺清单和队友独立验收结果仍待确认。
 
 **12 月 24 日 23:45 续跑**：接手被打断的预检。`npm run check` 45 项、`tests/release_assets.py` 4 项、交接样例、重新构建、`tests/first-use.mjs` 和 `tests/video-v07.mjs` 均通过。独立 v0.8.0 预检副本 `test-results/preflight-v080/仅模拟验证/` 重启后能读回 `s-t01` V1 和任务 `33a733bf9c194dc6b3814e3f03712e63`；video/cover/publish HTTP 200；浏览器首页「继续编辑」→作品库→作品详情，视频 720×1280、34.133333 秒可加载。详见 [`test-results/preflight-v080/RESULT.md`](test-results/preflight-v080/RESULT.md)。
 
@@ -11,6 +11,9 @@
 **12 月 25 日密钥本页复用（用户追加要求）**：先前核查确认旧行为是“每次请求后清空”，并非 Mac 故障；用户随后要求改成无需反复填写。新增 `src/lib/api-key-session.ts`，以 `shiju:model-key:<provider>` 在浏览器 `sessionStorage` 按平台记住密钥；`creator.tsx` 的选题/起稿表单与 `rewrite-button.tsx` 在输入、重新打开、切换平台及重新挂载时恢复；请求成功或失败都不再清空；两处都有「清除本页记住的密钥」，清除后输入与存储都为空。边界：仅当前标签页，关闭标签页自动清除；不写 `localStorage`、工作台数据库、草稿或导出。浏览器回归改为验证本页复用、失败重试不丢、DeepSeek/千问分开记住、清除按钮以及数据库无密钥；`tests/api-key-session.test.ts` 覆盖存储函数；共 46 项测试通过。README、快速上手文案同步。
 
 **12 月 25 日 00:48 品牌 logo 更新**：按用户确认只改 logo，替换当前侧栏手绘方标为原型 V2 的「拾句鸟 + 拾句 Studio」字标（`public/brand.svg`，显示宽 148px），折叠侧栏使用同原型的「拾句鸟」小图标（`public/brand-mark.svg`，44px）；`src/app/layout.tsx` 将页签图标指向该小图标。未改导航、其他页面布局或业务规则。两张 logo 已加入 `scripts/portable_assets.py` 打包白名单和 `tests/release_assets.py` 断言；`npm run check` 46 项、资源检查 4 项、first-use、浏览器回归均通过。最终 Windows ZIP 全新解压后 portable 测试 exit 0。实际画面截图：`test-results/prototype-v2-review/applied-home.png`、`applied-fold.png`。
+
+**12 月 25 日 01:26 导入反馈修补（v0.8.1）**：用户转达队友对 0.7.0 的反馈后做了小范围修补，不改导入/素材数据结构。`wechat-picker.tsx`：候选标签由「学员问答/讲师自问自答」改为「引用候选 · 待核对」，并注明引用关系不代表一定是问答或适合创作；增加显眼提示「没有学员提问，只有讲师自己的发言？」、讲师分享可选数量与「选第一条讲师分享」，下拉改名「讲师原话 / 讲师分享」，无原问题的时候按钮显示「确认这条讲师分享」（原手动选讲师分享路径仍保留）。`workbench.tsx` / `panel.tsx`：内容资产页顶部新增「已导入批次」下拉，直接读取 `/api/materials` 并可切换查看旧批；切换只改变当前查看，不覆盖其他批次，旧批没有丢。`generate.ts`：模型返回空选题不再说成「不符合创作规范」，单独提示「模型没有给出可用选题，可能这条素材不适合创作…」；结构无效则提示「没有返回可用的选题/脚本格式…」。没有做：同一次读取的筛选/选择状态跨页保留（仍需重新读取）和真正的合规预筛。`npm run check` 48 项、`tests/release_assets.py` 4 项、`npm run build`、`tests/browser.mjs`、`tests/first-use.mjs` 通过（浏览器新增引用候选标签、讲师分享入口和切换旧批断言）；全新解压 `test-results/release-v080/windows-clean-v081` 后 `tests/portable.mjs` exit 0。最终包：Windows `拾句Studio-Windows-x64-v0.8.1.zip` 133,193,884 字节，SHA-256 `65649e7557abf109556300a285a85ae908dd53024cc11aa805dacdf6487f39c5`；Mac `拾句Studio-macOS-arm64-v0.8.1.zip` 120,803,167 字节，SHA-256 `9b66736d8bb64ad4285da93b18ff0b44a68ac2b782c49d05cc9285d17fcbd549`。Mac 仍未实机运行。
+
 
 
 **早期使用反馈（E:\\Downloads\\拾句使用反馈.md）逐条对照**：① 找讲师：仍未加“发言人搜索框”；当前改成每位发言人显示条数和首条摘要，并加了按明确引用关系的候选问答，但几十人的群第一次选讲师仍要翻下拉。② 标题：脚本创作页的选题大标题仍是只读，不能直接改；发布中心可改的是“发布标题”，不等于修改脚本/视频标题。③ 未审核提示：当前只在脚本改版后未完成审核时显示；实测“审核当前版本→确认审核通过→前往视频中心”后红字消失且生成按钮可用（first-use 已加断言）。只点“返回改稿”而没有确认审核，会继续提示。④ 生成失败/无反应：当前 v0.8.0 全新 ZIP 的 Motion 0.7 实跑可生成、归档、重启回查，未复现；未审核时生成按钮禁用且提示要审核。兜底文案“请求失败，请检查本机工作台。”仍在，只在请求异常时显示。①和②是仍存在的功能缺口，本轮未为此改代码。

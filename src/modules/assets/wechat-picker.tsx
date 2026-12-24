@@ -67,6 +67,7 @@ export function WechatPicker({
       !chosen.has(r.id) &&
       (!query || r.text.includes(query) || r.time.includes(query)),
   );
+  const shareOptions = options.filter((r) => r.kind === "text" && !r.replyTo);
   const index = rows.findIndex((r) => r.id === first);
   const entry = rows[index];
   const earlier = rows.slice(0, Math.max(index, 0));
@@ -205,8 +206,8 @@ export function WechatPicker({
             <div className="wx-candidates">
               <p className="muted">
                 按明确的回复/引用关系找到 {candidates.length}{" "}
-                组候选。点一张带到下方核对；
-                没有引用的讲师主动分享请用下面的下拉单独选择。
+                组引用候选，不代表一定是问答或适合创作。点一张带到下方核对；
+                只是接话、玩梗或不需要的回复，请取消勾选或跳过。
               </p>
               {candidates.slice(0, 12).map((pick) => {
                 const questionRow = pick.question
@@ -225,11 +226,7 @@ export function WechatPicker({
                     aria-pressed={active}
                     onClick={() => chooseCandidate(pick)}
                   >
-                    <span className="tag">
-                      {questionRow?.person === teacher
-                        ? "讲师自问自答"
-                        : "学员问答"}
-                    </span>
+                    <span className="tag">引用候选 · 待核对</span>
                     <b>{suggestedTitle(answers[0], pick.question ?? "")}</b>
                     {questionRow && <small>问：{questionRow.text}</small>}
                     <small>答：{answers.map((r) => r.text).join(" ")}</small>
@@ -242,6 +239,23 @@ export function WechatPicker({
               )}
             </div>
           )}
+          <div className="wx-share">
+            <p>
+              <b>没有学员提问，只有讲师自己的发言？</b> 在下方「讲师原话 /
+              讲师分享」选一条讲师普通文字发言，原问题留空为「无提问 ·
+              讲师主动分享」，即可保存为讲师分享。当前有 {shareOptions.length}{" "}
+              条可选。
+            </p>
+            {shareOptions.length > 0 && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => select(shareOptions[0])}
+              >
+                选第一条讲师分享
+              </button>
+            )}
+          </div>
           <div className="intake-grid">
             <label>
               查找讲师发言
@@ -257,7 +271,7 @@ export function WechatPicker({
               />
             </label>
             <label>
-              讲师原话
+              讲师原话 / 讲师分享
               <select
                 className="field"
                 value={first}
@@ -372,7 +386,9 @@ export function WechatPicker({
                     select();
                 }}
               >
-                确认这组问答
+                {entry.kind === "quote" || question
+                  ? "确认这组问答"
+                  : "确认这条讲师分享"}
               </button>
             </>
           )}

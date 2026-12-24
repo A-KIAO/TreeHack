@@ -519,6 +519,45 @@
   font-size: 14px;
   font-weight: 700;
 }
+.wx-share {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 12px 14px;
+  border: 1px solid #dce4f7;
+  border-radius: 12px;
+  background: #f8faff;
+}
+.wx-share p {
+  margin: 0;
+  color: #51617b;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.wx-share .link {
+  padding: 0;
+}
+.wx-batch-switch {
+  display: grid;
+  gap: 7px;
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border: 1px solid #dce4f7;
+  border-radius: 12px;
+  background: #f8faff;
+}
+.wx-batch-switch label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.wx-batch-switch .field {
+  max-width: min(100%, 680px);
+}
+.wx-batch-switch p {
+  margin: 0;
+}
 .wx-candidates {
   display: grid;
   gap: 10px;

@@ -32,6 +32,7 @@ import { CreationGuide, GuideLauncher, isStarter } from "./onboarding";
 import { Modal, download } from "./ui";
 import type { LookupProps } from "../modules/assets/lookup";
 import type { LocalWorkspace } from "../modules/creation/studio.ts";
+import type { BatchInfo } from "../modules/assets/intake.ts";
 import { sourceLabel } from "@/lib/source-label";
 
 const menu = [
@@ -109,6 +110,7 @@ export function Workbench({
   const [data, setData] = useState(initial);
   const [browse, setBrowse] = useState<Catalog>();
   const view = browse ?? data;
+  const [batchList, setBatchList] = useState<BatchInfo[]>([]);
   const [page, setPage] = useState<Section>("home");
   const [filter, setFilter] = useState("");
   const [modal, setModal] = useState<Dialog | null>(null);
@@ -161,6 +163,19 @@ export function Workbench({
     const timer = setTimeout(() => setNotice(""), 3200);
     return () => clearTimeout(timer);
   }, [notice]);
+  useEffect(() => {
+    if (preview || page !== "assets") return;
+    let live = true;
+    fetch("/api/materials", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((list: BatchInfo[]) => {
+        if (live) setBatchList(list);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [page, view.batchId, preview]);
 
   function move(section: Section, f = "") {
     if (!["connection", "assets", "topics"].includes(section))
@@ -207,6 +222,26 @@ export function Workbench({
       else setNotice("草稿已保存 · V" + reply.script.version);
     } catch (e) {
       setError(e instanceof Error ? e.message : "无法连接本地服务，请稍后再试");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function switchBatch(id: string) {
+    if (!id || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(
+        "/api/materials?batchId=" + encodeURIComponent(id),
+        { cache: "no-store" },
+      );
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error ?? "无法读取这一批已存素材。");
+      setBrowse(payload);
+      move("assets");
+      setNotice("已打开已保存批次，可继续核对素材");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "无法读取这一批已存素材。");
     } finally {
       setBusy(false);
     }
@@ -483,6 +518,37 @@ export function Workbench({
               data={view}
               inspect={showAsset}
               topics={(id) => go("topics", id)}
+              batchNav={
+                !preview && batchList.length > 0 ? (
+                  <section className="wx-batch-switch">
+                    <label>
+                      已导入批次
+                      <select
+                        className="field"
+                        aria-label="切换已导入批次"
+                        value={view.batchId ?? ""}
+                        disabled={busy}
+                        onChange={(e) => void switchBatch(e.target.value)}
+                      >
+                        {!view.batchId && (
+                          <option value="">当前工作区（未选择已存批次）</option>
+                        )}
+                        {batchList.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.mode === "mock" ? "模拟" : "导入"} ·{" "}
+                            {item.group} · {item.count} 条 ·{" "}
+                            {new Date(item.time).toLocaleString("zh-CN")} ·{" "}
+                            {item.id.slice(0, 8)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p className="muted">
+                      每批独立保存在本机。这里切换只改变当前查看的素材，不会覆盖其他批次。
+                    </p>
+                  </section>
+                ) : undefined
+              }
             />
           )}
           {page === "topics" && (

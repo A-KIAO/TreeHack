@@ -844,6 +844,17 @@ try {
     await renderBatch(i);
   }
   assert.notEqual(imported[0].batchId, imported[1].batchId);
+  await button("内容资产").click();
+  const batchSwitch = page.getByLabel("切换已导入批次");
+  await batchSwitch.waitFor();
+  assert.equal(await batchSwitch.inputValue(), imported[1].batchId);
+  await batchSwitch.selectOption(imported[0].batchId);
+  await page
+    .locator("main article")
+    .filter({ hasText: "复盘时保留两个版本" })
+    .waitFor();
+  assert.equal(await batchSwitch.inputValue(), imported[0].batchId);
+  await button("工作台").click();
   await page.reload({ waitUntil: "networkidle" });
   await verifyVideos(
     0,
@@ -1091,6 +1102,14 @@ try {
   assert.equal(await page.getByLabel("模拟样例").count(), 0);
   await page.getByLabel("讲师发言人").selectOption("3");
   assert.equal(await page.locator(".wx-candidate").count(), 2);
+  assert.match(
+    await page.locator(".wx-candidate .tag").first().innerText(),
+    /引用候选/,
+  );
+  await button("选第一条讲师分享").click();
+  assert.equal(await page.getByLabel("原问题").inputValue(), "");
+  assert.ok(await button("确认这条讲师分享").isEnabled());
+  await page.locator(".wx-candidate").first().click();
   assert.equal(await page.getByLabel("原问题").inputValue(), "wxr-1001");
   assert.equal(
     await page.getByLabel("素材标题").inputValue(),

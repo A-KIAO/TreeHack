@@ -13,7 +13,7 @@ class DesktopRelease(unittest.TestCase):
     def test_versions(self):
         app = json.loads((ROOT / "package.json").read_text("utf8"))
         lock = json.loads((ROOT / "package-lock.json").read_text("utf8"))
-        self.assertEqual(app["version"], "0.8.0")
+        self.assertEqual(app["version"], "0.8.1")
         self.assertEqual(lock["version"], app["version"])
         self.assertEqual(lock["packages"][""]["version"], app["version"])
         for os in ("Windows", "macOS"):

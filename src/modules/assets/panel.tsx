@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   BookOpenText,
   MessagesSquare,
@@ -161,10 +162,12 @@ export function Library({
   data,
   inspect,
   topics,
+  batchNav,
 }: {
   data: Catalog;
   inspect: (asset: Asset) => void;
   topics: (a: string) => void;
+  batchNav?: ReactNode;
 }) {
   return (
     <>
@@ -182,6 +185,7 @@ export function Library({
                 " 组模拟问答，可回查原始发言。"
         }
       />
+      {batchNav}
       <div className="cards-grid">
         {data.assets.items.map((a) => (
           <article className="card pad flex flex-col" key={a.id}>

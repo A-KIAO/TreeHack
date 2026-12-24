@@ -36,22 +36,30 @@ export async function generate(
     d.action === "ideas" ? topics : script,
     JSON.stringify(input),
   );
-  const invalid = () =>
-    new LocalError("生成内容不符合创作规范，请核对素材或重试。原稿未变。", 502);
+  const invalid = (what: "选题" | "脚本") =>
+    new LocalError(
+      `模型没有返回可用的${what}格式，请重试或换一条素材。原稿未变。`,
+      502,
+    );
   if (d.action === "ideas") {
     const parsed = z
-      .strictObject({ ideas: z.array(rated).min(1).max(3) })
+      .strictObject({ ideas: z.array(rated).max(3) })
       .safeParse(value);
-    if (!parsed.success) throw invalid();
+    if (!parsed.success) throw invalid("选题");
     const ideas = parsed.data.ideas;
+    if (!ideas.length)
+      throw new LocalError(
+        "模型没有给出可用选题，可能这条素材不适合创作；请换一条素材或重试。原稿未变。",
+        502,
+      );
     const titles = ideas.flatMap((i) => i.variants.map((v) => v.title));
-    if (new Set(titles).size !== titles.length) throw invalid();
+    if (new Set(titles).size !== titles.length) throw invalid("选题");
     const score = (i: (typeof ideas)[number]) =>
       i.topicScores.reduce((s, n) => s + n, 0);
     return { ...stats, ideas: ideas.sort((a, b) => score(b) - score(a)) };
   }
   const plan = planSchema.safeParse(value);
-  if (!plan.success) throw invalid();
+  if (!plan.success) throw invalid("脚本");
   makeScenes(a, plan.data);
   return { ...stats, plan: plan.data };
 }
