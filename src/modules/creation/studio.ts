@@ -98,7 +98,14 @@ export function scriptBrief(a: Asset, idea: Idea, pick: PickTitle) {
   };
 }
 export function localIdea(a: Asset): Idea {
-  const title = [...a.title].slice(0, 15).join("");
+  const title = [...a.title]
+    .slice(0, 15)
+    .join("")
+    .replace(/[，、。！？,.!?]+$/u, "");
+  const subject =
+    a.title.length <= 28 ? a.title : [...a.title].slice(0, 16).join("") + "…";
+  const importedTitle =
+    a.assetType === "teacher_share" ? "讲师分享｜" + subject : subject;
   return {
     audience: "想把方法用到实际任务的人",
     reason: !a.question
@@ -108,14 +115,18 @@ export function localIdea(a: Asset): Idea {
     limits: "只讨论这份素材，不承诺普遍效果。",
     variants: [
       {
-        title: !a.question
-          ? title + "，有什么用？"
+        title: a.assetType
+          ? importedTitle
           : title + "卡住了，第一步可以做什么？",
         cover: "从哪里开始",
         mechanism: "处境代入",
       },
       {
-        title: "把" + title + "拆成一次小练习",
+        title: a.assetType
+          ? (importedTitle.startsWith("动手试试｜")
+              ? "一次练习｜"
+              : "动手试试｜") + subject
+          : "把" + title + "拆成一次小练习",
         cover: "今天就试一次",
         mechanism: "行动建议",
       },
@@ -132,26 +143,41 @@ export function template(a: Asset, idea: Idea, pick: PickTitle): Plan {
     pain: !a.question
       ? {
           caption: "讲师分享",
-          narration: "关于" + phrase + "，听听讲师是怎么做的。",
+          narration: "先听听讲师怎么做，再想想这个方法适合什么场景。",
         }
-      : a.assetType === "teacher_self_qa"
-        ? {
-            caption: "讲师自问",
-            narration: "讲师问自己，" + a.question.text.slice(0, 80),
-          }
-        : {
-            caption: "你也碰到过吗？",
-            narration: "一个常见的困惑是，" + a.question.text.slice(0, 80),
-          },
+      : a.assetType && v.title.includes(a.question.text)
+        ? a.assetType === "teacher_self_qa"
+          ? {
+              caption: "讲师自问",
+              narration: "这是讲师给自己提的问题。听听讲师的回答。",
+            }
+          : {
+              caption: "学员提问",
+              narration: "一位学员在群里提出了这个问题。讲师是这样回答的。",
+            }
+        : a.assetType === "teacher_self_qa"
+          ? {
+              caption: "讲师自问",
+              narration: "讲师问自己，" + a.question.text.slice(0, 80),
+            }
+          : {
+              caption: "你也碰到过吗？",
+              narration: "一个常见的困惑是，" + a.question.text.slice(0, 80),
+            },
     explain: {
       caption: "做一次小练习",
       narration:
         "试着把这个建议放到你手头的一件事里。写下你想解决的问题，再圈出现在就能动手的那一步。",
     },
-    ending: {
-      caption: phrase + " · 从小处开始",
-      narration: "下次遇到" + phrase + "的问题，就从这一步试起。",
-    },
+    ending: a.assetType
+      ? {
+          caption: "先试一次，记下结果",
+          narration: "试过之后，记下哪一步对你有用，哪一步还需要调整。",
+        }
+      : {
+          caption: phrase + " · 从小处开始",
+          narration: "下次遇到" + phrase + "的问题，就从这一步试起。",
+        },
     visuals: [
       "封面短句随标题淡入",
       a.question ? "用问号标出具体困惑" : "展示本次分享的主题",

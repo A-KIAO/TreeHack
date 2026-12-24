@@ -1,0 +1,334 @@
+dialog:has(.lookup) {
+  width: min(710px, 95vw);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+}
+.lookup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.lookup-input,
+.lookup-bar,
+.lookup-scope,
+.lookup-modes,
+.lookup-modes button,
+.lookup-meta,
+.lookup-author,
+.lookup-more,
+.lookup-links,
+.lookup-bottom div,
+.lookup-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lookup-input {
+  color: var(--muted);
+  min-height: 44px;
+}
+.lookup-input input {
+  color: var(--ink);
+}
+.lookup-bar,
+.lookup-meta {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.lookup-tabs {
+  gap: 12px;
+}
+.lookup-modes {
+  gap: 20px;
+}
+.lookup-modes button {
+  padding: 8px 0;
+  border-bottom: 2px solid transparent;
+  color: #5d6a82;
+}
+.lookup-modes button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 650;
+}
+.lookup-scope {
+  border-radius: 10px;
+  background: #f0f3f9;
+  padding: 4px;
+  gap: 2px;
+}
+.lookup-scope button {
+  padding: 5px 11px;
+  font-size: 13px;
+  border-radius: 7px;
+  color: #57627c;
+}
+.lookup-scope button[aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 4px #233e711a;
+  font-weight: 600;
+  color: #3b4cd3;
+}
+.lookup-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.lookup-filters input {
+  padding: 7px 10px;
+  min-width: 0;
+  width: 100%;
+  font-size: 13px;
+  height: 37px;
+}
+.lookup .link {
+  font-size: 13px;
+  gap: 5px;
+}
+.lookup-meta,
+.lookup-note,
+.lookup-bottom,
+.lookup-guide,
+.lookup-author small,
+.lookup-banner p {
+  font-size: 12px;
+  color: #65728b;
+}
+.lookup-note b {
+  color: var(--accent);
+  white-space: nowrap;
+}
+.lookup-guide {
+  margin-top: -6px;
+}
+.lookup-list,
+.lookup-conversation {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 3px 5px 3px 3px;
+  margin: -3px;
+  scrollbar-width: thin;
+}
+.lookup-list {
+  max-height: clamp(165px, calc(90dvh - 376px), 495px);
+}
+.lookup-hit,
+.lookup-source,
+.lookup-conversation article {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  border-radius: 12px;
+  padding: 14px 16px;
+  border: 1px solid #e3e8f2;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  background: white;
+}
+.lookup-hit:hover {
+  border-color: #aab6ff;
+  background: #fafbff;
+}
+.lookup-meta span {
+  min-width: 0;
+}
+.lookup-meta b {
+  font-size: 14px;
+  color: var(--ink);
+}
+.lookup-meta strong,
+.lookup-label {
+  display: inline-block;
+  vertical-align: middle;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: nowrap;
+  border-radius: 5px;
+  padding: 1px 6px;
+  color: #3f50ca;
+  background: #edf1ff;
+}
+.lookup-meta strong {
+  margin-left: 5px;
+  background: #4658ea;
+  color: white;
+}
+.lookup mark {
+  background: #ffedb2;
+  color: #613c00;
+  border-radius: 3px;
+}
+.lookup-question,
+.lookup-line > span,
+.lookup-author b,
+.lookup-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+}
+.lookup-text {
+  -webkit-line-clamp: 4;
+}
+.lookup-question {
+  font-size: 13px;
+  color: #52617b;
+}
+.lookup-line {
+  padding: 10px 12px;
+  background: #f5f7fe;
+  border-radius: 9px;
+  color: #28375b;
+  align-items: flex-start;
+}
+.lookup-line svg {
+  margin-top: 3px;
+  color: #6574db;
+}
+.lookup-more {
+  justify-content: flex-end;
+  gap: 2px;
+  color: var(--accent);
+  font-size: 12px;
+}
+.lookup-none {
+  padding: 26px 10px;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.lookup-none b {
+  font-size: 15px;
+  color: var(--ink);
+}
+.lookup-bottom {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.lookup-bottom .link {
+  padding: 3px 6px;
+}
+.lookup-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.lookup-banner {
+  padding: 11px 15px;
+  background: #f5f7fd;
+  border-radius: 10px;
+}
+.lookup-banner p {
+  margin-top: 3px;
+}
+.lookup-conversation {
+  max-height: clamp(205px, 46dvh, 472px);
+}
+.lookup-conversation article {
+  background: #f8f9fc;
+  border-color: transparent;
+}
+.lookup-conversation article[aria-current="true"] {
+  background: #eef2ff;
+  border-color: #abb9ff;
+  box-shadow: inset 3px 0 0 var(--accent);
+  outline: none;
+}
+.lookup-conversation p {
+  white-space: pre-wrap;
+}
+.lookup-conversation .lookup-bar:empty {
+  display: none;
+}
+.lookup-conversation .link,
+.lookup-links .link {
+  font-size: 12px;
+}
+.lookup-links {
+  flex-wrap: wrap;
+  gap: 7px 16px;
+}
+.lookup-links button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.lookup-picks {
+  margin-top: 8px;
+}
+.lookup-picks .pick {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  dialog:has(.lookup) .dialog-content {
+    padding: 15px;
+  }
+  dialog:has(.lookup) .dialog-content > .mb-5 {
+    margin-bottom: 12px;
+  }
+  .lookup,
+  .lookup-detail {
+    gap: 11px;
+  }
+  .lookup-tabs {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .lookup-modes {
+    justify-content: space-around;
+    gap: 6px;
+  }
+  .lookup-scope button {
+    flex: 1;
+    padding: 6px;
+  }
+  .lookup-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(125px, 1.45fr) auto;
+    gap: 6px;
+  }
+  .lookup-filters input {
+    padding: 5px;
+    font-size: 12px;
+  }
+  .lookup-bar,
+  .lookup-meta {
+    gap: 5px;
+  }
+  .lookup-list {
+    max-height: clamp(165px, calc(90dvh - 385px), 410px);
+  }
+  .lookup-hit,
+  .lookup-source,
+  .lookup-conversation article {
+    padding: 11px 12px;
+  }
+  .lookup-bottom {
+    padding-top: 9px;
+  }
+  .lookup-bottom > span {
+    max-width: 155px;
+  }
+  .lookup-detail .lookup-links {
+    gap: 7px;
+  }
+  .lookup-meta span {
+    font-size: 11px;
+  }
+  .lookup-input {
+    font-size: 13px;
+  }
+}

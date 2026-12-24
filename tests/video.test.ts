@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { workspace } from "../src/lib/workspace.ts";
 import * as api from "../src/lib/video-engine.ts";
+import { POST } from "../src/app/api/video/route.ts";
 const task = "91bd29c5a0d1400c80b721508e992b81";
 function engine(
   version = 1,
@@ -211,6 +212,139 @@ test("两个版本重开后仍能独立播放和查出处，越界、未知文�
   const other = join(tmp, "other.sqlite");
   workspace(undefined, other);
   await assert.rejects(get("", "video.mp4", other));
+});
+test("发布文案按成片单独保存和核对，过期写入、串版、伪造权限均拒绝，下载同版发布单", async (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), "shiju-publish-"));
+  const file = join(tmp, "publish.sqlite");
+  const previous = process.env.WORKBENCH_DB;
+  process.env.WORKBENCH_DB = file;
+  t.after(() => {
+    if (previous === undefined) delete process.env.WORKBENCH_DB;
+    else process.env.WORKBENCH_DB = previous;
+    rmSync(tmp, { recursive: true, force: true });
+  });
+  const script = workspace().script;
+  const other = "c".repeat(32);
+  for (const key of [task, other]) {
+    const send = engine(1, false, "", key);
+    for (const action of ["start", "status"])
+      await api.videoAction({ action, id: script.id, version: 1 }, file, send);
+  }
+  const history = await api.videoHistory(file);
+  assert.equal(history.length, 2);
+  const item = history.find((w) => w.task === task)!;
+  assert.ok(item.publication?.title);
+  assert.ok(
+    item.publication.description &&
+      item.publication.pinned_comment &&
+      item.publication.tags.length,
+  );
+  assert.equal(item.publication.revision, 0);
+  const copy = {
+    platform: "小红书",
+    title: "两步写完周报",
+    description: "先列记录，再梳理结果。",
+    tags: ["职场", "周报"],
+    pinned_comment: "你会从哪一步开始？",
+  };
+  const submission = {
+    action: "publication",
+    task,
+    scriptId: script.id,
+    version: script.version,
+    revision: 0,
+    ready: false,
+    copy,
+  };
+  const send = (changes: object = {}, origin = "http://localhost") =>
+    POST(
+      new Request("http://localhost/api/video", {
+        method: "POST",
+        headers: {
+          host: "localhost",
+          origin,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ ...submission, ...changes }),
+      }),
+    );
+  assert.equal((await send({}, "https://example.org")).status, 403);
+  assert.equal((await send({ task: "a".repeat(32) })).status, 404);
+  assert.equal((await send({ version: 2 })).status, 409);
+  assert.equal((await send({ scriptId: "wrong" })).status, 409);
+  assert.equal(
+    (await send({ copy: { ...copy, permission: "granted" } })).status,
+    400,
+  );
+  assert.equal(
+    (await send({ ready: true, copy: { ...copy, title: " " } })).status,
+    400,
+  );
+  const save = await send();
+  assert.equal(save.status, 200);
+  assert.equal((await save.json()).revision, 1);
+  assert.equal((await send()).status, 409);
+  assert.equal((await send({ revision: 1, ready: true })).status, 200);
+  const fresh = await api.videoHistory(file);
+  assert.equal(fresh.find((w) => w.task === other)?.publication.revision, 0);
+  const updated = fresh.find((w) => w.task === task)!;
+  assert.equal(updated.publication.ready, true);
+  assert.equal(updated.publication.revision, 2);
+  assert.deepEqual(updated.script, script);
+  assert.deepEqual(updated.sources, item.sources);
+  assert.deepEqual(workspace().script, script);
+  const download = async (name: string, method = "GET", range = "") =>
+    api.videoFile(
+      task,
+      name,
+      new Request("http://localhost/x?download=1", {
+        method,
+        headers: { range },
+      }),
+      file,
+    );
+  const result = await download("publish.json");
+  const bytes = Buffer.from(await result.arrayBuffer());
+  const sheet = JSON.parse(bytes.toString());
+  assert.equal(sheet.title, copy.title);
+  assert.deepEqual(sheet.tags, copy.tags);
+  assert.equal(sheet.pinned_comment, copy.pinned_comment);
+  assert.equal(sheet.taskId, task);
+  assert.equal(sheet.version, 1);
+  assert.equal(sheet.scriptId, script.id);
+  assert.equal(sheet.copy_reviewed, true);
+  assert.ok(!JSON.stringify(sheet).includes("已发布"));
+  for (const [key, name] of [
+    ["video", "video.mp4"],
+    ["cover", "cover.png"],
+  ]) {
+    const file = await download(name, "HEAD");
+    assert.ok(
+      file.headers
+        .get("content-disposition")
+        ?.includes(sheet.download_files[key]),
+    );
+  }
+  assert.equal(
+    Number(
+      (await download("publish.json", "HEAD")).headers.get("content-length"),
+    ),
+    bytes.length,
+  );
+  assert.deepEqual(
+    Buffer.from(
+      await (await download("publish.json", "GET", "bytes=5-23")).arrayBuffer(),
+    ),
+    bytes.subarray(5, 24),
+  );
+  assert.equal(
+    (await send({ revision: 2, copy: { ...copy, title: "再次编辑" } })).status,
+    200,
+  );
+  assert.equal(
+    (await (await download("publish.json")).json()).copy_reviewed,
+    false,
+  );
 });
 test("排队期间切换到新选题，原任务仍可归档且不能覆盖新题", async (t) => {
   const tmp = mkdtempSync(join(tmpdir(), "shiju-queue-"));

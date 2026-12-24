@@ -33,6 +33,18 @@ test("三类素材可共存，讲师分享保留空问题，自问自答不算�
   assert.equal(data.assets.items[2].assetType, "teacher_self_qa");
   assert.equal(formatMaterial(data.assets.items[1]).question, null);
 });
+test("离线问答标题使用完整短问题，第二幕不重复朗读题目", () => {
+  const a = parseBundle(sample()).assets.items[0];
+  const card = { ...a, title: a.question!.text };
+  const idea = localIdea(card);
+  assert.equal(idea.variants[0].title, a.question!.text);
+  const plan = template(card, idea, 0);
+  assert.ok(!plan.pain.narration.includes(a.question!.text));
+  assert.doesNotMatch(plan.ending.narration, /？的问题/);
+  const share = parseBundle(sample()).assets.items[1];
+  const single = localIdea({ ...share, title: share.answers[0].text });
+  assert.doesNotMatch(single.variants[0].title, /。，|。卡住/);
+});
 test("拒绝虚构学员、冒充自答、篡改引用、缺上下文、越界拼接和把其他人插话写入脚本", () => {
   for (const damage of [
     (b: ReturnType<typeof sample>) =>
@@ -196,4 +208,133 @@ test("微信 CSV 可处理 BOM、引号和逗号，不猜测截断或重名引�
   assert.equal(readExport(JSON.stringify(sample), false)[3].replyTo, null);
   assert.throws(() => readExport("{}", false));
   assert.throws(() => readExport(csv.replace("False", "unknown"), true));
+});
+
+test("跨批次原话检索按发言人和北京时间过滤，精确回查同号消息，越权和缺失时不回落", async (t) => {
+  const { POST } = await import("../src/app/api/materials/route.ts");
+  const { saveBatch } = await import("../src/lib/batches.ts");
+  const file = setup(t);
+  const previous = process.env.WORKBENCH_DB;
+  process.env.WORKBENCH_DB = file;
+  t.after(() => {
+    if (previous === undefined) delete process.env.WORKBENCH_DB;
+    else process.env.WORKBENCH_DB = previous;
+  });
+  const send = (body: object, origin = "http://localhost") =>
+    POST(
+      new Request("http://localhost/api/materials", {
+        method: "POST",
+        headers: {
+          host: "localhost",
+          origin,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+  const query = {
+    action: "search",
+    mode: "messages",
+    query: "m05",
+    speaker: "讲师甲",
+    date: "2026-12-21",
+    page: 0,
+  };
+  const a = saveBatch(sample(), file);
+  const data = sample();
+  data.messages.items[4].text = data.assets.items[1].answers[0].text =
+    "第二批的讲师原话。";
+  data.messages.items[4].time = "2026-12-21T01:10:00Z";
+  const b = saveBatch(data, file);
+  const res = await send(query);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("cache-control") ?? "", /no-store/);
+  const hits = await res.json();
+  assert.equal(hits.total, 2);
+  assert.deepEqual(
+    hits.rows.map((h: { batchId: string }) => h.batchId),
+    [b.id, a.id],
+  );
+  assert.equal(
+    hits.rows[1].focus.text,
+    "做复盘时，我会保留修改前后的两个版本。",
+  );
+  assert.doesNotMatch(JSON.stringify(hits), /今晚有直播/);
+  assert.equal(
+    (await (await send({ ...query, speaker: "学员乙" })).json()).total,
+    0,
+  );
+  assert.equal(
+    (await (await send({ ...query, date: "2026-12-20" })).json()).total,
+    0,
+  );
+  assert.equal((await send({ ...query, date: "2026-02-30" })).status, 400);
+  assert.equal((await send({ ...query, page: -1 })).status, 400);
+  assert.equal((await send(query, "https://example.org")).status, 403);
+  const context = { action: "context", batchId: b.id, messageId: "m05" };
+  const detail = await (await send(context)).json();
+  assert.equal(
+    detail.messages.find((m: { id: string }) => m.id === "m05").text,
+    "第二批的讲师原话。",
+  );
+  assert.equal(detail.links[0].id, "a02");
+  assert.equal(detail.links[0].relation, "讲师分享");
+  assert.doesNotMatch(JSON.stringify(detail), /今晚有直播|保留修改前后/);
+  assert.equal((await send({ ...context, messageId: "missing" })).status, 404);
+  assert.equal(
+    (
+      await send({
+        ...context,
+        batchId: "00000000-0000-4000-8000-000000000000",
+      })
+    ).status,
+    404,
+  );
+  assert.equal((await send(context, "https://example.org")).status, 403);
+});
+test("讨论摘要只取问题和回答，检索可找到插话但不能把它归为回答，跨日引用可定位", async () => {
+  const { lookup, contextFor } =
+    await import("../src/modules/assets/history.ts");
+  const source = parseBundle(sample());
+  const query = {
+    mode: "summary" as const,
+    query: "",
+    date: "",
+    speaker: "",
+    page: 0,
+  };
+  const report = lookup([source], query);
+  assert.equal(report.total, 3);
+  assert.deepEqual(
+    report.rows.map((h) => h.digest?.type),
+    ["student_qa", "teacher_share", "teacher_self_qa"],
+  );
+  assert.equal(report.rows[1].digest?.question, null);
+  assert.equal(report.rows[0].focus.id, "m03");
+  assert.equal(report.rows[0].digest?.answer, "第一次做，先用一个工具就够了。");
+  assert.equal(lookup([source], { ...query, query: "直播" }).total, 0);
+  assert.equal(
+    lookup([source], {
+      ...query,
+      query: "ai",
+      speaker: "学员甲",
+      date: "2026-12-20",
+    }).rows[0].focus.id,
+    "m01",
+  );
+  const hit = lookup([source], { ...query, mode: "messages", query: "直播" });
+  assert.equal(hit.rows[0].focus.id, "m02");
+  assert.deepEqual(contextFor(source, "m02")?.links, []);
+  assert.equal(contextFor(source, "m03")?.messages[0].id, "m01");
+  assert.equal(contextFor(source, "absent"), undefined);
+  assert.equal(contextFor(source, "m07")?.links[0].relation, "讲师自问");
+  assert.equal(contextFor(source, "m08")?.links[0].relation, "讲师自答");
+  const all = lookup([source, source], { ...query, mode: "messages" });
+  assert.equal(all.total, 16);
+  assert.equal(all.rows.length, 12);
+  assert.equal(
+    lookup([source, source], { ...query, mode: "messages", page: 1 }).rows
+      .length,
+    4,
+  );
 });

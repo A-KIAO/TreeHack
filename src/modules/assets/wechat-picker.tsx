@@ -55,10 +55,15 @@ export function WechatPicker({
     const linked = earlier.find((r) => r.id === entry.replyTo);
     if (linked) prompts.unshift(linked);
   }
+  function suggestedTitle(row: ExportRow | undefined, ref: string) {
+    const question = ref ? rows.find((x) => x.id === ref) : undefined;
+    const text = question?.text ?? row?.text ?? "";
+    return text.length <= 28 ? text : [...text].slice(0, 20).join("") + "…";
+  }
   function select(r?: ExportRow) {
     setFirst(r?.id ?? "");
     setQuestion(r?.replyTo ?? "");
-    setTitle(r?.text.slice(0, 20) ?? "");
+    setTitle(suggestedTitle(r, r?.replyTo ?? ""));
     setMore([]);
     setError("");
   }
@@ -186,7 +191,11 @@ export function WechatPicker({
                     aria-label="原问题"
                     className="field"
                     value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
+                    onChange={(e) => {
+                      if (title === suggestedTitle(entry, question))
+                        setTitle(suggestedTitle(entry, e.target.value));
+                      setQuestion(e.target.value);
+                    }}
                   >
                     <option value="">
                       {entry.kind === "quote"

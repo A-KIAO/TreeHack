@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { POST } from "../src/app/api/rewrite/route.ts";
 import type { Script } from "../src/contracts/index.ts";
 import * as api from "../src/lib/rewrite.ts";
+import { workspace } from "../src/lib/workspace.ts";
 const sample = () =>
   JSON.parse(readFileSync("mocks/script.json", "utf8")) as Script;
 const key = "example-not-a-real-test-password";
@@ -31,6 +32,7 @@ test("选千问只请求百炼北京地址，使用非思考模式且不转给�
     key,
     sample(),
     "spoken",
+    "all",
     async (url, init) => {
       attempts++;
       assert.equal(
@@ -51,7 +53,7 @@ test("选千问只请求百炼北京地址，使用非思考模式且不转给�
 test("只提交已确认的脱敏分镜，锁住编号、原话和来源，结果不直接保存", async () => {
   const s = sample();
   s.scenes[0].caption = "联系 13800138000 或 test@example.com";
-  const r = await api.rewrite(key, s, "concise", async (url, init) => {
+  const r = await api.rewrite(key, s, "concise", "all", async (url, init) => {
     assert.equal(String(url), "https://api.deepseek.com/chat/completions");
     assert.equal(init?.redirect, "error");
     assert.equal(
@@ -88,7 +90,7 @@ test("模型不能改写直引、编造分镜、夹带密钥或返回空内容",
     [],
   ]) {
     await assert.rejects(
-      api.rewrite(key, sample(), "concise", async () => reply(edits)),
+      api.rewrite(key, sample(), "concise", "all", async () => reply(edits)),
       /返回|分镜|直引|校验/,
     );
   }
@@ -98,11 +100,94 @@ test("模型不能改写直引、编造分镜、夹带密钥或返回空内容",
         key,
         sample(),
         "concise",
+        "all",
         async () => new Response(key, { status: code }),
       ),
       (error: Error) => !error.message.includes(key) && !!error.message,
     );
   }
+});
+test("按幕改写只发送所选的脱敏文字，拦截越界建议，整稿也不发送讲师直引", async (t) => {
+  const temp = mkdtempSync(join(tmpdir(), "shiju-scope-"));
+  const original = process.env.WORKBENCH_DB;
+  process.env.WORKBENCH_DB = join(temp, "case.sqlite");
+  t.after(() => {
+    if (original === undefined) delete process.env.WORKBENCH_DB;
+    else process.env.WORKBENCH_DB = original;
+    rmSync(temp, { recursive: true, force: true });
+  });
+  const edited = sample();
+  edited.scenes[1].narration = "联系 13800138000 或 test@example.com";
+  edited.scenes[4].narration = "这是讲师手改的结尾。";
+  const saved = workspace({ action: "save", script: edited }).script;
+  const send = (scope: unknown) =>
+    POST(
+      new Request("http://localhost/api/rewrite", {
+        method: "POST",
+        headers: {
+          host: "localhost",
+          "Content-Type": "application/json",
+          authorization: "Bearer " + key,
+        },
+        body: JSON.stringify({
+          id: saved.id,
+          version: saved.version,
+          provider: "deepseek",
+          style: "spoken",
+          consent: true,
+          scope,
+        }),
+      }),
+    );
+  const inputs: unknown[] = [];
+  let response = [{ ...edit, n: 2 }];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: unknown, init?: RequestInit) => {
+      const messages = JSON.parse(String(init?.body)).messages;
+      inputs.push(JSON.parse(messages[1].content));
+      return reply(response);
+    },
+  );
+  for (const invalid of [undefined, null, 0, 3, 6, 1.5, "1", "", false])
+    assert.equal((await send(invalid)).status, 400);
+  assert.equal(inputs.length, 0);
+  const result = await send(2);
+  assert.equal(result.status, 200);
+  assert.deepEqual(inputs[0], [
+    {
+      n: 2,
+      kind: "question",
+      caption: saved.scenes[1].caption,
+      narration: "联系 [手机号] 或 [邮箱]",
+    },
+  ]);
+  const changed = (await result.json()).script;
+  const expected = structuredClone(saved);
+  expected.scenes[1].caption = edit.caption;
+  expected.scenes[1].narration = edit.narration;
+  assert.deepEqual(changed, expected);
+  for (const invalid of [
+    [edit],
+    [edit, { ...edit, n: 2 }],
+    [{ ...edit, n: 3 }],
+  ]) {
+    response = invalid;
+    assert.equal((await send(2)).status, 502);
+  }
+  response = [edit, { ...edit, n: 4 }];
+  const all = await send("all");
+  assert.equal(all.status, 200);
+  const data = (await all.json()).script;
+  assert.equal(data.scenes[3].caption, edit.caption);
+  assert.deepEqual(data.scenes[2], saved.scenes[2]);
+  assert.deepEqual(
+    (inputs.at(-1) as { n: number }[]).map((s) => s.n),
+    [1, 2, 4, 5],
+  );
+  assert.ok(!JSON.stringify(inputs).includes(saved.scenes[2].narration));
+  assert.deepEqual(workspace().script, saved);
 });
 test("本机接口拒绝跨站、未同意及过期版本。成功和失败只保留统计数据", async (t) => {
   const temp = mkdtempSync(join(tmpdir(), "shiju-rewrite-"));
@@ -118,6 +203,7 @@ test("本机接口拒绝跨站、未同意及过期版本。成功和失败只�
   const input = {
     id: sample().id,
     version: 1,
+    scope: "all",
     consent: true,
     style: "spoken",
     provider: "qwen",

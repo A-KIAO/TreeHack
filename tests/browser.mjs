@@ -46,11 +46,11 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   const button = (name) =>
     page.getByRole("button", { name, exact: true }).first();
-  const snap = async (name) => {
+  const snap = async (name, fullPage = true) => {
     if (process.env.PREVIEW_DIR)
       await page.screenshot({
         path: join(process.env.PREVIEW_DIR, name + ".png"),
-        fullPage: true,
+        fullPage,
       });
   };
   const checkWidth = async () =>
@@ -62,6 +62,13 @@ try {
     );
   await page.goto(url, { waitUntil: "networkidle" });
   await snap("desktop");
+  assert.equal(await button("作品库").count(), 1);
+  await button("作品库").click();
+  await page.getByText("还没有保存的成片").waitFor();
+  await snap("works-empty");
+  await button("发布中心").click();
+  await page.getByText("先生成一条成片").waitFor();
+  await button("工作台").click();
   const draftCard = page
     .locator("main")
     .getByRole("button", { name: /脚本草稿/ });
@@ -100,9 +107,17 @@ try {
     .getByText("先把上周的工作记录找出来。", { exact: true })
     .first()
     .waitFor();
+  await button("定位原话 #m04").click();
+  const highlighted = page.getByRole("dialog").locator('[aria-current="true"]');
+  assert.match(await highlighted.innerText(), /先把上周的工作记录找出来/);
+  await highlighted.getByRole("button", { name: "回复 #m02" }).click();
+  assert.match(await highlighted.innerText(), /我收藏了好多/);
   await page.keyboard.press("Escape");
   const first = page.getByLabel("分镜 1 旁白");
+  const ending = page.getByLabel("分镜 5 旁白");
+  const manualEnding = "动手前请核对本周的工作记录，别少了这一步。";
   await first.fill("一次真实的脚本保存测试。");
+  await ending.fill(manualEnding);
   await button("保存草稿").click();
   await page.getByText("草稿已保存", { exact: false }).first().waitFor();
   await page.reload({ waitUntil: "networkidle" });
@@ -117,6 +132,7 @@ try {
   ]);
   const saved = JSON.parse(readFileSync(await file.path(), "utf8"));
   assert.equal(saved.version, 2);
+  assert.equal(saved.scenes[4].narration, manualEnding);
   assert.equal(saved.scenes[0].narration, "一次真实的脚本保存测试。");
   let requests = 0;
   const fakeKey = "TEST-browser-secret-avoid-network";
@@ -126,13 +142,35 @@ try {
     assert.equal(req.headers().authorization, "Bearer " + fakeKey);
     assert.ok(!req.postData().includes(fakeKey));
     assert.equal(req.postDataJSON().provider, "deepseek");
+    assert.equal(req.postDataJSON().scope, 1);
     const script = structuredClone(saved);
     script.scenes[0].caption = "试用改稿建议";
+    if (requests === 1) script.scenes[4].narration = "越界修改结尾";
     await route.fulfill({
       json: { script, model: "deepseek-flash", tokens: 120, elapsedMs: 350 },
     });
   });
   await button("AI 改稿").click();
+  const scope = page.getByRole("combobox", { name: "改稿范围" });
+  assert.equal(await scope.count(), 1);
+  assert.equal(await scope.inputValue(), "1");
+  assert.ok(await scope.locator('option[value="3"]').isDisabled());
+  const preview = page.locator("dialog .ai-payload");
+  assert.equal(await preview.locator("section").count(), 1);
+  assert.ok(!(await preview.textContent()).includes(manualEnding));
+  const consent = page.getByRole("checkbox", { name: /同意/ });
+  await consent.check();
+  await scope.selectOption("all");
+  assert.equal(await consent.isChecked(), false);
+  assert.ok((await preview.textContent()).includes(manualEnding));
+  assert.ok(!(await preview.textContent()).includes(saved.scenes[2].caption));
+  await page.keyboard.press("Escape");
+  await button("AI 改稿").click();
+  assert.equal(await scope.inputValue(), "1");
+  await scope.selectOption("5");
+  assert.ok((await preview.textContent()).includes(manualEnding));
+  assert.equal(await preview.locator("section").count(), 1);
+  await scope.selectOption("1");
   const keyInput = page.getByLabel("API Key", { exact: true });
   await keyInput.fill(fakeKey);
   const provider = page.getByLabel("选择模型", { exact: true });
@@ -146,13 +184,33 @@ try {
   await page.getByRole("checkbox", { name: /同意/ }).check();
   await snap("ai");
   await button("生成建议").click();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: /范围|越界/ })
+    .waitFor();
+  assert.equal(await ending.inputValue(), manualEnding);
+  assert.equal(await keyInput.inputValue(), "");
+  await keyInput.fill(fakeKey);
+  await consent.check();
+  await button("生成建议").click();
   await button("采纳到草稿").waitFor();
-  assert.equal(requests, 1);
+  assert.equal(requests, 2);
   assert.equal(
     await page.getByLabel("分镜 1 画面文字").inputValue(),
     saved.scenes[0].caption,
   );
   await snap("review");
+  await button("保留原稿").click();
+  const readScript = async () =>
+    (await (await page.request.get(url + "/api/workspace")).json()).script;
+  assert.deepEqual(await readScript(), saved);
+  assert.equal(await ending.inputValue(), manualEnding);
+  assert.ok(await button("保存草稿").isDisabled());
+  await button("AI 改稿").click();
+  await keyInput.fill(fakeKey);
+  await consent.check();
+  await button("生成建议").click();
+  await button("采纳到草稿").waitFor();
   assert.ok(
     !(await page.evaluate(
       (k) => JSON.stringify([localStorage, sessionStorage]).includes(k),
@@ -160,12 +218,21 @@ try {
     )),
   );
   await button("采纳到草稿").click();
+  assert.deepEqual(await readScript(), saved);
+  assert.equal(await ending.inputValue(), manualEnding);
   assert.equal(
     await page.getByLabel("分镜 1 画面文字").inputValue(),
     "试用改稿建议",
   );
   await button("保存草稿").click();
   await page.getByText("草稿已保存", { exact: false }).first().waitFor();
+  const updated = structuredClone(saved);
+  updated.scenes[0].caption = "试用改稿建议";
+  updated.version++;
+  assert.deepEqual(await readScript(), updated);
+  console.log(
+    "单幕改稿通过 · 拦截越界、放弃不变、采纳后手动保存，结尾和全部出处不变",
+  );
   await button("视频中心").click();
   await button("预览分镜").waitFor();
   if (process.env.SHIJU_E2E === "1") {
@@ -241,6 +308,13 @@ try {
         );
       }
     }
+    await button("准备发布").click();
+    await page.getByLabel("发布标题").waitFor();
+    assert.equal(
+      await page.getByLabel("选择成片").inputValue(),
+      videoPath.split("/").at(-2),
+    );
+    await button("视频中心").click();
     await button("返回改稿").click();
     await first.fill("新版本不能下载旧视频。");
     await button("保存草稿").click();
@@ -278,6 +352,17 @@ try {
   await page.getByText("学员甲", { exact: true }).first().waitFor();
   await page.keyboard.press("Control+k");
   const search = page.getByRole("searchbox").first();
+  await search.fill("回放");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: /明天的直播会有回放吗/ }).click();
+  assert.match(
+    await dialog.locator('[aria-current="true"]').innerText(),
+    /学员乙/,
+  );
+  await dialog.getByText("仅作上下文", { exact: true }).waitFor();
+  await snap("context", false);
+  await dialog.getByRole("button", { name: "返回结果" }).click();
+  assert.equal(await search.inputValue(), "回放");
   await search.fill("散会");
   await page
     .getByRole("dialog")
@@ -318,7 +403,7 @@ try {
   await page.keyboard.press("Escape");
   await button("AI 改稿").click();
   assert.equal(await keyInput.inputValue(), "");
-  assert.equal(requests, 1);
+  assert.equal(requests, 3);
   await page.keyboard.press("Escape");
   await button("打开导航").click();
   await button("智能选题").click();
@@ -600,45 +685,44 @@ try {
   const paths = [];
   const imported = [];
   async function renderBatch(i) {
-   if (!renderPairs) return;
-      await button("视频中心").click();
-      await button("生成视频").click();
-      const v = page.locator("video");
-      await v.waitFor({ timeout: 180000 });
-      await page.waitForFunction(
-        () => document.querySelector("video")?.readyState >= 1,
-      );
-      const media = await v.evaluate((el) => ({
-        src: el.src,
-        duration: el.duration,
-        width: el.videoWidth,
-        height: el.videoHeight,
-      }));
-      assert.ok(
-        media.duration > 0 && media.width === 720 && media.height === 1280,
-      );
-      paths.push(media.src);
-      console.log("本机实际渲染通过", i + 1, media.duration, "秒");
-
+    if (!renderPairs) return;
+    await button("视频中心").click();
+    await button("生成视频").click();
+    const v = page.locator("video");
+    await v.waitFor({ timeout: 180000 });
+    await page.waitForFunction(
+      () => document.querySelector("video")?.readyState >= 1,
+    );
+    const media = await v.evaluate((el) => ({
+      src: el.src,
+      duration: el.duration,
+      width: el.videoWidth,
+      height: el.videoHeight,
+    }));
+    assert.ok(
+      media.duration > 0 && media.width === 720 && media.height === 1280,
+    );
+    paths.push(media.src);
+    console.log("本机实际渲染通过", i + 1, media.duration, "秒");
   }
-  async function verifyVideos(start,quotes,screenshot) {
-   if(!renderPairs)return;
-   await page.reload({waitUntil:"networkidle"});
-   assert.notEqual(paths[start],paths[start+1]);
+  async function verifyVideos(start, quotes, screenshot) {
+    if (!renderPairs) return;
+    await page.reload({ waitUntil: "networkidle" });
+    assert.notEqual(paths[start], paths[start + 1]);
     await button("视频中心").click();
     await button("作品记录").click();
-    for(const [j,quote] of quotes.entries()){const i=start+j;const w=imported[i];
+    for (const [j, quote] of quotes.entries()) {
+      const i = start + j;
+      const w = imported[i];
       const matched = page
         .locator(".work-card")
         .filter({ hasText: w.batchId.slice(0, 8) });
       await matched.getByText("查看作品").click();
       await page.getByText("原稿与出处").waitFor();
+      assert.equal(await page.locator(".batch-bar").count(), 0);
       const scene = page.locator(".work-scene").nth(2);
       await scene.locator("summary").click();
-      assert.equal(
-        await scene.locator("blockquote p").innerText(),
-        quote,
-      );
+      assert.equal(await scene.locator("blockquote p").innerText(), quote);
       assert.equal(
         await page.locator("video").evaluate((el) => el.src),
         paths[i],
@@ -652,7 +736,7 @@ try {
       await button("全部作品").click();
     }
 
-   console.log("重载后逐条核对两部成片、视频地址、读取和第三幕原话通过");
+    console.log("重载后逐条核对两部成片、视频地址、读取和第三幕原话通过");
   }
 
   await button("社群接入").click();
@@ -690,13 +774,11 @@ try {
       await button("双文件导入").click();
     }
     for (const k of sourceFiles) {
-      await page
-        .locator('[name="' + k + '.json"]')
-        .setInputFiles({
-          name: k + ".json",
-          mimeType: "application/json",
-          buffer: Buffer.from("\uFEFF" + JSON.stringify(pair[k])),
-        });
+      await page.locator('[name="' + k + '.json"]').setInputFiles({
+        name: k + ".json",
+        mimeType: "application/json",
+        buffer: Buffer.from("\uFEFF" + JSON.stringify(pair[k])),
+      });
     }
     const confirm = page.getByRole("checkbox", { name: /已核对来源/ });
     await confirm.waitFor();
@@ -738,9 +820,64 @@ try {
     await renderBatch(i);
   }
   assert.notEqual(imported[0].batchId, imported[1].batchId);
-  await page.reload({waitUntil:"networkidle"});
-  await verifyVideos(0,batches.map(b=>b.messages.items[4].text),"first-imported-work");
+  await page.reload({ waitUntil: "networkidle" });
+  await verifyVideos(
+    0,
+    batches.map((b) => b.messages.items[4].text),
+    "first-imported-work",
+  );
   await button("社群接入").click();
+  await button("讨论摘要").click();
+  await dialog.getByRole("button", { name: /复盘时记录修改理由/ }).waitFor();
+  await snap("digest", false);
+  await dialog.getByRole("button", { name: "全部已导入" }).click();
+  await dialog.getByRole("button", { name: /复盘时保留两个版本/ }).click();
+  assert.match(await highlighted.innerText(), /保留修改前后的两个版本/);
+  await dialog
+    .getByRole("button", { name: "讲师原话 #m06", exact: true })
+    .click();
+  assert.match(await highlighted.innerText(), /这样下次能看出/);
+  await dialog.getByRole("button", { name: "返回结果" }).click();
+  await dialog.getByRole("button", { name: "聊天原话" }).click();
+  await dialog.getByRole("searchbox").fill("#m05");
+  await dialog.getByLabel("发言人筛选").fill("讲师甲");
+  await dialog.getByLabel("消息日期").fill("2026-12-21");
+  const oldHit = dialog.getByRole("button", { name: /保留修改前后的两个版本/ });
+  await oldHit.waitFor();
+  await dialog.getByRole("button", { name: /我会把每次修改的理由/ }).waitFor();
+  await snap("cross-batch", false);
+  await oldHit.click();
+  assert.match(
+    await dialog.locator('[aria-current="true"]').innerText(),
+    /保留修改前后的两个版本/,
+  );
+  assert.doesNotMatch(await dialog.innerText(), /我会把每次修改的理由/);
+  assert.ok(
+    (await dialog.innerText()).includes(imported[0].batchId.slice(0, 8)),
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  await checkWidth();
+  assert.ok(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
+  await snap("source-mobile", false);
+  await dialog.getByRole("button", { name: "返回结果" }).click();
+  await oldHit.waitFor();
+  assert.ok(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1));
+  await snap("search-mobile", false);
+  await dialog.getByLabel("消息日期").fill("2026-12-20");
+  await dialog.getByText("当前范围内没有匹配结果").waitFor();
+  await dialog.getByRole("button", { name: "重置" }).click();
+  await dialog.getByRole("button", { name: "下一页" }).click();
+  await dialog.getByRole("button", { name: "上一页" }).waitFor();
+  await dialog
+    .getByRole("button", { name: /保留修改前后的两个版本/ })
+    .waitFor();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 960 });
+  assert.equal(
+    (await (await page.request.get(url + "/api/workspace")).json()).batchId,
+    imported[1].batchId,
+  );
+  console.log("跨批次原话、上下文、发言人、日期和摘要回查通过，未切换当前草稿");
   await page.getByLabel("已导入批次").selectOption(imported[0].batchId);
   await button("查看素材").click();
   await page
@@ -753,57 +890,164 @@ try {
     await page.getByLabel("分镜 3 旁白").inputValue(),
     batches[0].messages.items[4].text,
   );
-  const wxQuotes=["第一次做，先用一个工具就够了。","写周报前，我会先画一张任务清单。"];
-  for(const [i,quote] of wxQuotes.entries()){
+  const wxQuotes = [
+    "第一次做，先用一个工具就够了。",
+    "写周报前，我会先画一张任务清单。",
+  ];
+  for (const [i, quote] of wxQuotes.entries()) {
     await button("社群接入").click();
-    const upload=page.locator('[name="wechat-export"]');
-    const sampleFile="mocks/import/wechat-export.json";
-    if(i===0)await upload.setInputFiles(sampleFile);
-    else{
-     const records=JSON.parse(readFileSync(sampleFile,"utf8"));
-     records[3].text=records[3].text.replace(wxQuotes[0],quote);
-     const lines=records.map(r=>Object.values(r).map(v=>'"'+String(v).replaceAll('"','""')+'"').join(','));
-     const buffer=Buffer.from("\uFEFFtime,sender,kind,text,recalled\r\n"+lines.join("\r\n"));
-     await upload.setInputFiles({name:"sample.csv",mimeType:"text/csv",buffer});
+    const upload = page.locator('[name="wechat-export"]');
+    const sampleFile = "mocks/import/wechat-export.json";
+    if (i === 0) await upload.setInputFiles(sampleFile);
+    else {
+      const records = JSON.parse(readFileSync(sampleFile, "utf8"));
+      records[3].text = records[3].text.replace(wxQuotes[0], quote);
+      const lines = records.map((r) =>
+        Object.values(r)
+          .map((v) => '"' + String(v).replaceAll('"', '""') + '"')
+          .join(","),
+      );
+      const buffer = Buffer.from(
+        "\uFEFFtime,sender,kind,text,recalled\r\n" + lines.join("\r\n"),
+      );
+      await upload.setInputFiles({
+        name: "sample.csv",
+        mimeType: "text/csv",
+        buffer,
+      });
     }
-  await page.getByLabel("讲师发言人").selectOption("3");
-  await page.getByLabel("模拟样例").check();
-  assert.equal(await page.getByLabel("原问题").inputValue(), "wx-1");
-  await page.getByRole("checkbox", { name: /先把本周/ }).check();
-  await button("加入待导入").click();
-  if(!i){await snap("wechat");
-  await page.setViewportSize({ width: 375, height: 812 });
-  await checkWidth();
-  await snap("wechat-mobile");
-  await page.setViewportSize({ width: 1440, height: 960 });
+    await page.getByLabel("讲师发言人").selectOption("3");
+    await page.getByLabel("模拟样例").check();
+    assert.equal(await page.getByLabel("原问题").inputValue(), "wx-1");
+    assert.equal(
+      await page.getByLabel("素材标题").inputValue(),
+      "第一次用 AI 写周报，要学三个工具吗？",
+    );
+    await page.getByRole("checkbox", { name: /先把本周/ }).check();
+    await button("加入待导入").click();
+    if (!i) {
+      await snap("wechat");
+      await page.setViewportSize({ width: 375, height: 812 });
+      await checkWidth();
+      await snap("wechat-mobile");
+      await page.setViewportSize({ width: 1440, height: 960 });
+    }
+    assert.equal((await listBatches()).length, 2 + i);
+    await page.getByRole("checkbox", { name: /已核对来源/ }).check();
+    const selection = page.waitForRequest(
+      (r) => r.url() === materials && r.method() === "POST",
+    );
+    await button("本机导入").click();
+    const request = (await selection).postDataJSON();
+    assert.doesNotMatch(
+      JSON.stringify(request),
+      /今晚|撤回|图片|学员甲|讲师甲|学员乙|↪|复盘/,
+    );
+    assert.equal(request.pair.messages.items.length, 3);
+    assert.equal(request.pair.assets.items[0].answers.length, 2);
+    await button("选题创作").click();
+    await button("离线试作").click();
+    await button("套用五幕模板").click();
+    await page.getByRole("checkbox", { name: /已核对/ }).check();
+    await button("采纳并保存").click();
+    await first.waitFor();
+    assert.equal(await page.getByLabel("分镜 3 旁白").inputValue(), quote);
+    imported.push(
+      await (await page.request.get(url + "/api/workspace")).json(),
+    );
+    await renderBatch(2 + i);
   }
-  assert.equal((await listBatches()).length, 2+i);
-  await page.getByRole("checkbox", { name: /已核对来源/ }).check();
-  const selection = page.waitForRequest(
-    (r) => r.url() === materials && r.method() === "POST",
-  );
-  await button("本机导入").click();
-  const request = (await selection).postDataJSON();
-  assert.doesNotMatch(
-    JSON.stringify(request),
-    /今晚|撤回|图片|学员甲|讲师甲|学员乙|↪|复盘/,
-  );
-  assert.equal(request.pair.messages.items.length, 3);
-  assert.equal(request.pair.assets.items[0].answers.length, 2);
-  await button("选题创作").click();
-  await button("离线试作").click();
-  await button("套用五幕模板").click();
-  await page.getByRole("checkbox", { name: /已核对/ }).check();
-  await button("采纳并保存").click();
-  await first.waitFor();
-  assert.equal(
-    await page.getByLabel("分镜 3 旁白").inputValue(),
-    quote,
-  );
-  imported.push(await (await page.request.get(url+"/api/workspace")).json());
-  await renderBatch(2+i);
+  await verifyVideos(2, wxQuotes, "wechat-history");
+  if (renderPairs) {
+    await button("作品库").click();
+    await page.locator(".work-card").nth(3).waitFor();
+    await snap("works");
+    const search = page.getByRole("searchbox", { name: "搜索作品" });
+    await search.fill(wxQuotes[0]);
+    await page.getByLabel("作品排序").selectOption("old");
+    await button("查看作品").click();
+    await button("全部作品").click();
+    assert.equal(await search.inputValue(), wxQuotes[0]);
+    assert.equal(await page.getByLabel("作品排序").inputValue(), "old");
+    assert.equal(await page.locator(".work-card").count(), 1);
+    await button("准备发布").click();
+    await page.getByLabel("发布标题").waitFor();
+    assert.equal(await page.locator("video").evaluate((v) => v.src), paths[2]);
+    await page.getByLabel("发布标题").fill("首次试用，从一份周报开始");
+    page.once("dialog", (d) => d.dismiss());
+    await button("作品库").click();
+    assert.equal(
+      await page.getByLabel("发布标题").inputValue(),
+      "首次试用，从一份周报开始",
+    );
+    await page.getByLabel("发布平台").selectOption("视频号");
+    await page.getByLabel("话题标签").fill("#周报 #效率 #效率");
+    await page.getByLabel("置顶评论").fill("第一次用 AI，你会先试哪个任务？");
+    assert.equal(
+      await page.getByRole("link", { name: "下载发布单" }).count(),
+      0,
+    );
+    await button("保存文案").click();
+    await page.getByText("文案已保存", { exact: true }).waitFor();
+    await button("确认文案").click();
+    await page.getByText("文案已核对", { exact: true }).first().waitFor();
+    await snap("publish");
+    // 隔离系统剪贴板，只检查两次复制传出的内容。
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async (value) => {
+            window.copiedText = value;
+          },
+        },
+      }),
+    );
+    await button("复制发布文案").click();
+    await page.getByText("发布文案已复制").waitFor();
+    const body = await page.evaluate(() => window.copiedText);
+    assert.match(body, /首次试用，从一份周报开始/);
+    assert.match(body, /#周报 #效率/);
+    assert.doesNotMatch(body, /你会先试哪个任务/);
+    await button("复制置顶评论").click();
+    await page.getByText("置顶评论已复制").waitFor();
+    assert.equal(
+      await page.evaluate(() => window.copiedText),
+      "第一次用 AI，你会先试哪个任务？",
+    );
+    await page.setViewportSize({ width: 375, height: 812 });
+    await checkWidth();
+    await snap("publish-mobile");
+    await page.setViewportSize({ width: 1440, height: 960 });
+    const [out] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("link", { name: "下载发布单", exact: true }).click(),
+    ]);
+    const exported = JSON.parse(readFileSync(await out.path(), "utf8"));
+    assert.equal(exported.scriptId, imported[2].script.id);
+    assert.equal(exported.title, "首次试用，从一份周报开始");
+    assert.equal(exported.copy_reviewed, true);
+    assert.deepEqual(exported.tags, ["周报", "效率"]);
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByText("最近作品", { exact: true }).waitFor();
+    await snap("recent");
+    await button("发布中心").click();
+    await page.getByLabel("选择成片").selectOption(exported.taskId);
+    assert.equal(
+      await page.getByLabel("发布标题").inputValue(),
+      exported.title,
+    );
+    await button("作品库").click();
+    await page.getByRole("button", { name: /已核对 1/ }).click();
+    assert.equal(await page.locator(".work-card").count(), 1);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await checkWidth();
+    await snap("works-mobile");
+    await page.setViewportSize({ width: 1440, height: 960 });
+    console.log(
+      "作品库与发布中心通过 · 原话检索、版本核对、下载、重开和状态筛选",
+    );
   }
-  await verifyVideos(2,wxQuotes,"wechat-history");
   console.log("微信明文单文件导入、只保存所选消息、跨日引用和离线起稿通过");
   const invalid = await page.request.post(url + "/api/workspace", {
     data: { action: "broken" },

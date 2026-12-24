@@ -23,10 +23,19 @@ export const mask = (value: string) =>
     .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]+/g, "[邮箱]")
     .replace(/(?:\+?86[- ]?)?1[3-9]\d(?:[- ]?\d){8}/g, "[手机号]")
     .replace(/(?:sk-[A-Za-z0-9_-]{8,}|\b\d{15,18}[Xx]?\b)/g, "[已隐藏]");
-export function brief(script: Script) {
-  return script.scenes.map(({ kind, caption, narration }, i) =>
-    kind === "quote"
-      ? { n: i + 1, kind }
-      : { n: i + 1, kind, caption: mask(caption), narration: mask(narration) },
+// 分镜号从 1 开始，过滤后仍沿用保存版本中的原序号。
+export type RewriteScope = number | "all";
+export function brief(script: Script, scope: RewriteScope) {
+  return script.scenes.flatMap(({ kind, caption, narration }, i) =>
+    kind === "quote" || (scope !== "all" && scope !== i + 1)
+      ? []
+      : [
+          {
+            n: i + 1,
+            kind,
+            caption: mask(caption),
+            narration: mask(narration),
+          },
+        ],
   );
 }

@@ -17,13 +17,23 @@ import { Heading, Cover } from "./ui";
 import type { Workspace, Topic } from "@/contracts";
 
 export type Section =
-  "home" | "drafts" | "connection" | "assets" | "topics" | "editor" | "video";
+  | "home"
+  | "drafts"
+  | "connection"
+  | "assets"
+  | "topics"
+  | "editor"
+  | "video"
+  | "works"
+  | "publish";
 export function Dashboard({
+  recent,
   data,
   go,
   open,
   inspect,
 }: {
+  recent?: React.ReactNode;
   data: Workspace;
   go: (s: Section) => void;
   open: (t: Topic) => void;
@@ -105,6 +115,7 @@ export function Dashboard({
           </button>
         ))}
       </div>
+      {recent}
       <section className="card suggestions">
         <div className="flex items-center justify-between px-6 py-5">
           <h2>推荐选题</h2>

@@ -17,9 +17,11 @@ import {
 export function Messages({
   items,
   focus = [],
+  locate,
 }: {
   items: Message[];
   focus?: string[];
+  locate?: (id: string) => void;
 }) {
   return (
     <div className="chat">
@@ -36,6 +38,11 @@ export function Messages({
             {m.replyTo && <span className="muted">回复 #{m.replyTo}</span>}
           </div>
           <p>{m.text}</p>
+          {locate && (
+            <button className="link mt-1" onClick={() => locate(m.id)}>
+              定位原话 #{m.id}
+            </button>
+          )}
         </div>
       ))}
     </div>
@@ -46,10 +53,12 @@ export function Sources({
   data,
   topicId,
   focus,
+  locate,
 }: {
   data: Catalog;
   topicId: string;
   focus?: string[];
+  locate?: (id: string) => void;
 }) {
   const topic = data.topics.items.find((t) => t.id === topicId)!;
   const assets = data.assets.items.filter((a) => topic.assetIds.includes(a.id));
@@ -69,6 +78,7 @@ export function Sources({
       </p>
       <Messages
         items={messages}
+        locate={locate}
         focus={
           focus ?? assets.flatMap((a) => a.answers.map((x) => x.messageId))
         }
@@ -82,8 +92,10 @@ export function Connection({
   data,
   next,
   imports,
+  search,
 }: {
   imports?: React.ReactNode;
+  search?: (summary: boolean) => void;
   data: Catalog;
   next: () => void;
 }) {
@@ -126,6 +138,18 @@ export function Connection({
               ? "模拟群聊"
               : "导入原话"}
         </h2>
+        {search && (
+          <div className="row-actions mb-4">
+            <button className="secondary" onClick={() => search(false)}>
+              <MessagesSquare />
+              搜索原话
+            </button>
+            <button className="secondary" onClick={() => search(true)}>
+              <BookOpenText />
+              讨论摘要
+            </button>
+          </div>
+        )}
         <Messages items={data.messages.items} />
       </section>
     </>

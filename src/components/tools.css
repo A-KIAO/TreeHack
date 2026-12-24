@@ -363,36 +363,6 @@
 .display-choices input {
   accent-color: var(--accent);
 }
-.works-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 375px), 1fr));
-  gap: 18px;
-}
-.work-card {
-  display: grid;
-  grid-template-columns: 32% minmax(0, 1fr);
-  gap: 16px;
-  padding: 16px;
-  overflow-wrap: anywhere;
-}
-.work-card img {
-  width: 100%;
-  aspect-ratio: 9/16;
-  object-fit: cover;
-  border-radius: 10px;
-}
-.work-card h2 {
-  font-size: 16px;
-  font-weight: 700;
-  margin: 10px 0 8px;
-}
-.work-card p {
-  font-size: 13px;
-  margin-top: 4px;
-}
-.work-card button {
-  margin-top: 14px;
-}
 .work-scene {
   background: #f6f8fd;
   border-radius: 10px;

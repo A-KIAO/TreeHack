@@ -4,6 +4,12 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Catalog, Topic } from "../contracts/index.ts";
 import { inspectPair, type BatchInfo } from "../modules/assets/intake.ts";
+import {
+  lookup,
+  contextFor,
+  type Archive,
+  type Filters,
+} from "../modules/assets/history.ts";
 import { LocalError } from "./local-api.ts";
 import { fileName } from "./job-store.ts";
 
@@ -90,5 +96,35 @@ export function readCatalog(id: string, file = fileName()): Catalog {
         version: Number(r.version),
       })),
     };
+  });
+}
+export function searchBatches(filters: Filters, file = fileName()) {
+  return withBatches(file, (db) => {
+    function* imports(): Generator<Archive> {
+      const statement = db.prepare(
+        "SELECT id,body FROM material_batches ORDER BY rowid DESC",
+      );
+      for (const row of statement.iterate()) {
+        // saveBatch stores the validated pair, without draft or video data.
+        const pair = JSON.parse(String(row.body));
+        yield { ...pair, batchId: String(row.id) };
+      }
+    }
+    return lookup(imports(), filters);
+  });
+}
+
+export function batchContext(
+  batchId: string,
+  messageId: string,
+  file = fileName(),
+) {
+  return withBatches(file, (db) => {
+    const context = contextFor(
+      { ...loadPair(db, batchId), batchId },
+      messageId,
+    );
+    if (!context) throw new LocalError("这批记录中没有找到该消息。", 404);
+    return context;
   });
 }

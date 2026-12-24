@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Clapperboard, Download, Film, FileCheck, ScanEye } from "lucide-react";
+import type { Section } from "../../components/dashboard";
 import { Heading, download } from "../../components/ui";
 import type { Result } from "@/contracts";
 import type { LocalWorkspace } from "../creation/studio.ts";
@@ -17,7 +18,9 @@ export function ConnectedVideo({
   edit,
   inspect,
   change,
+  go,
 }: {
+  go: (section: Section, task?: string) => void;
   data: LocalWorkspace;
   edit: () => void;
   inspect: () => void;
@@ -27,7 +30,6 @@ export function ConnectedVideo({
   const needsReview =
     data.creation && data.creation.approvedVersion !== script.version;
   const [response, setResponse] = useState<VideoReply>({ result });
-  const [history, showHistory] = useState(false);
   const [display, setDisplay] = useState<"narration" | "caption">("narration");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -84,12 +86,11 @@ export function ConnectedVideo({
     const timer = setTimeout(() => void call("status"), 1400);
     return () => clearTimeout(timer);
   }, [pending, busy, error, response]);
-  if (history) return <History back={() => showHistory(false)} />;
   return (
     <>
       <Heading title="视频中心" detail="拾句 Motion · 本机渲染 · 720 × 1280">
         <div className="row-actions">
-          <button className="secondary" onClick={() => showHistory(true)}>
+          <button className="secondary" onClick={() => go("works")}>
             作品记录
           </button>
           <button className="secondary" onClick={edit}>
@@ -154,6 +155,12 @@ export function ConnectedVideo({
                   ? " · 渲染 " + renderSeconds.toFixed(1) + " 秒"
                   : ""}
               </p>
+              <button
+                className="primary"
+                onClick={() => go("publish", files.video.split("/").at(-2))}
+              >
+                准备发布
+              </button>
               <Downloads files={files} />
             </>
           )}
@@ -175,7 +182,7 @@ export function ConnectedVideo({
             ))}
           </fieldset>
           <p className="muted">
-            保留讲师原话，含背景音乐，无人声。成片自动存入本机作品记录。
+            保留讲师原话，含背景音乐，无人声。成片自动存入本机作品库。
           </p>
           <div className="row-actions">
             {!pending && (
@@ -249,136 +256,7 @@ export function ConnectedVideo({
     </>
   );
 }
-function History({ back }: { back: () => void }) {
-  const [records, setRecords] = useState<Work[] | null>(null);
-  const [error, setError] = useState(false);
-  const [selected, setSelected] = useState<Work>();
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch("/api/video", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "history" }),
-      signal: controller.signal,
-    })
-      .then(async (r) => {
-        if (!r.ok) throw Error();
-        const items = await r.json();
-        if (!controller.signal.aborted) setRecords(items);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
-      });
-    return () => controller.abort();
-  }, []);
-  return (
-    <>
-      <Heading
-        title="作品记录"
-        detail="保存在本机 · 打开历史作品不会修改当前草稿"
-      >
-        <div className="row-actions">
-          {selected && (
-            <button className="plain" onClick={() => setSelected(undefined)}>
-              全部作品
-            </button>
-          )}
-          <button className="secondary" onClick={back}>
-            返回当前稿
-          </button>
-        </div>
-      </Heading>
-      {selected ? (
-        <section className="card pad render-layout">
-          <div className="player-shell">
-            <video
-              controls
-              playsInline
-              preload="metadata"
-              poster={selected.files.cover}
-              src={selected.files.video}
-              aria-label="历史成片预览"
-            />
-          </div>
-          <div className="render-detail">
-            <span className="muted">
-              {stamp(selected)} ·{" "}
-              {selected.display === "caption" ? "画面文字" : "旁白文字"}
-            </span>
-            <h2>{selected.title}</h2>
-            <p className="muted">
-              {selected.origin} · 脚本 V{selected.script.version} · 仅供内测
-            </p>
-            <Downloads files={selected.files} />
-            <b>原稿与出处</b>
-            {selected.script.scenes.map((s, i) => (
-              <details key={s.id} className="work-scene">
-                <summary>
-                  {i + 1}　{s.caption}
-                </summary>
-                <p>旁白　{s.narration}</p>
-                {selected.sources
-                  .filter((m) => s.sourceIds.includes(m.id))
-                  .map((m) => (
-                    <blockquote key={m.id}>
-                      <small>
-                        {m.speaker} · {m.time.slice(0, 10)} · {m.id}
-                      </small>
-                      <p>{m.text}</p>
-                    </blockquote>
-                  ))}
-              </details>
-            ))}
-            <button
-              className="plain"
-              onClick={() => download("script", selected.script)}
-            >
-              导出此版脚本
-            </button>
-          </div>
-        </section>
-      ) : error ? (
-        <p role="alert">读取作品失败，请返回后重试。</p>
-      ) : !records ? (
-        <p role="status">正在读取本机作品…</p>
-      ) : !records.length ? (
-        <section className="card pad">
-          <h2>还没有保存的成片</h2>
-          <p className="muted">
-            完成渲染后，视频、封面、发布单和本版原稿会一同出现在这里。
-          </p>
-        </section>
-      ) : (
-        <section className="works-grid">
-          {records.map((w) => (
-            <article key={w.task} className="card work-card">
-              <img alt="" src={w.files.cover} loading="lazy" />
-              <div>
-                <span className="tag">脚本 V{w.script.version}</span>
-                <h2>{w.title}</h2>
-                <p className="muted">
-                  {w.origin} ·{" "}
-                  {w.display === "caption" ? "画面文字" : "旁白文字"}
-                </p>
-                <p className="muted">{stamp(w)}</p>
-                <button className="secondary" onClick={() => setSelected(w)}>
-                  查看作品
-                </button>
-              </div>
-            </article>
-          ))}
-        </section>
-      )}
-    </>
-  );
-}
-function stamp(w: Work) {
-  return (
-    new Date(w.finished).toLocaleString("zh-CN", { hour12: false }) +
-    (w.seconds ? " · " + w.seconds.toFixed(1) + " 秒" : "")
-  );
-}
-function Downloads({ files }: { files: Work["files"] }) {
+export function Downloads({ files }: { files: Work["files"] }) {
   return (
     <div className="row-actions">
       {(

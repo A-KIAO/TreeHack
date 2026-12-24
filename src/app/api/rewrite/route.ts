@@ -13,6 +13,7 @@ export const runtime = "nodejs";
 const input = z.strictObject({
   id: z.string().max(100),
   version: z.int().positive(),
+  scope: z.union([z.literal("all"), z.int().min(1).max(40)]),
   style: z.enum(["concise", "spoken", "action"]),
   provider: z.enum(["deepseek", "qwen"]),
   consent: z.literal(true),
@@ -20,7 +21,8 @@ const input = z.strictObject({
 export async function POST(request: Request) {
   try {
     const parsed = input.safeParse(await localJson(request));
-    if (!parsed.success) throw new LocalError("请确认发送范围与费用。");
+    if (!parsed.success)
+      throw new LocalError("请明确选择改稿范围并确认发送内容与费用。");
     const auth = request.headers.get("authorization");
     if (!auth?.startsWith("Bearer "))
       throw new LocalError("请填写 API Key。", 401);
@@ -35,6 +37,7 @@ export async function POST(request: Request) {
         auth.slice(7),
         script,
         style,
+        parsed.data.scope,
         fetch,
         provider,
       );

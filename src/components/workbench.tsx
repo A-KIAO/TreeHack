@@ -1,6 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import {
   LayoutDashboard,
+  GalleryVerticalEnd,
+  Send,
+  HardDrive,
   Files,
   MessagesSquare,
   Layers3,
@@ -26,6 +29,7 @@ import { Editor, Topics } from "@/modules/creation/panel";
 import { Video } from "@/modules/video/panel";
 import { Dashboard, Drafts, type Section } from "./dashboard";
 import { Modal, download } from "./ui";
+import type { LookupProps } from "../modules/assets/lookup";
 import type { LocalWorkspace } from "../modules/creation/studio.ts";
 
 const menu = [
@@ -36,9 +40,12 @@ const menu = [
   { id: "topics", name: "智能选题", icon: Lightbulb },
   { id: "editor", name: "脚本创作", icon: FilePenLine },
   { id: "video", name: "视频中心", icon: Clapperboard },
+  { id: "works", name: "作品库", icon: GalleryVerticalEnd },
+  { id: "publish", name: "发布中心", icon: Send },
 ] as const;
 type Dialog =
-  | { kind: "search" | "help" | "files" }
+  | { kind: "help" | "files" }
+  | { kind: "search"; summary?: boolean; startId?: string }
   | { kind: "asset"; asset: Asset }
   | { kind: "source"; topicId: string; focus?: string[] };
 
@@ -55,7 +62,11 @@ export function Workbench({
   review,
   rewriteButton,
   videoPage,
+  library,
+  recent,
+  lookup: Lookup,
 }: {
+  lookup?: ComponentType<LookupProps>;
   initial: Workspace;
   profile: string;
   preview?: boolean;
@@ -78,11 +89,19 @@ export function Workbench({
     disabled: boolean,
     apply: (s: Script) => void,
   ) => ReactNode;
+  recent?: (go: (page: Section, task?: string) => void) => ReactNode;
+  library?: (
+    section: "works" | "publish",
+    task: string,
+    go: (section: Section, task?: string) => void,
+    dirty: (v: boolean) => void,
+  ) => ReactNode;
   videoPage?: (
     data: Workspace,
     edit: () => void,
     inspect: () => void,
     change: (result: Workspace["result"]) => void,
+    go: (section: Section, task?: string) => void,
   ) => ReactNode;
 }) {
   const [data, setData] = useState(initial);
@@ -98,7 +117,10 @@ export function Workbench({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const dirty = JSON.stringify(draft) !== JSON.stringify(data.script);
+  const archivePage = page === "works" || page === "publish";
+  const [copyDirty, setCopyDirty] = useState(false);
+  const dirty =
+    copyDirty || JSON.stringify(draft) !== JSON.stringify(data.script);
   const other = (data as LocalWorkspace).alternate;
   const excerpt = view.messages.source.platform === "shiju_excerpt";
   function created(w: Workspace) {
@@ -141,6 +163,7 @@ export function Workbench({
   function move(section: Section, f = "") {
     if (!["connection", "assets", "topics"].includes(section))
       setBrowse(undefined);
+    setCopyDirty(false);
     setPage(section);
     setFilter(f);
     setDrawer(false);
@@ -156,7 +179,7 @@ export function Workbench({
     );
   }
   function go(section: Section, f = "") {
-    if (section === page && page === "editor") {
+    if (section === page && (page === "editor" || (page === "publish" && !f))) {
       setDrawer(false);
       setModal(null);
       return;
@@ -197,13 +220,40 @@ export function Workbench({
     setModal({ kind: "source", topicId: t.id, focus });
   const showAsset = (asset: Asset) => setModal({ kind: "asset", asset });
   const matches = view.topics.items.filter((t) =>
-    [t.title, t.reason, t.audience].some((s) => s.includes(query.trim())),
+    [t.title, t.reason, t.audience].some((s) =>
+      s.toLowerCase().includes(query.trim().toLowerCase()),
+    ),
   );
   const found = view.assets.items.filter((a) =>
     [a.title, a.question?.text ?? "", ...a.answers.map((x) => x.text)].some(
-      (s) => s.includes(query.trim()),
+      (s) => s.toLowerCase().includes(query.trim().toLowerCase()),
     ),
   );
+  const locate = Lookup
+    ? (startId: string) => {
+        setQuery("");
+        setModal({ kind: "search", startId });
+      }
+    : undefined;
+  const picks =
+    modal?.kind === "search" && (matches.length || found.length) ? (
+      <>
+        {matches.map((t) => (
+          <button className="pick" key={t.id} onClick={() => open(t)}>
+            <span className="tag">选题</span>
+            <span>{t.title}</span>
+            <ArrowRight className="ml-auto" size={15} />
+          </button>
+        ))}
+        {found.map((a) => (
+          <button className="pick" key={a.id} onClick={() => showAsset(a)}>
+            <span className="tag">素材</span>
+            <span>{a.title}</span>
+            <ArrowRight className="ml-auto" size={15} />
+          </button>
+        ))}
+      </>
+    ) : null;
   const close = () => setModal(null);
 
   return (
@@ -250,23 +300,28 @@ export function Workbench({
           </button>
         </div>
         <nav aria-label="主导航">
-          {menu.map((m) => (
-            <div key={m.id}>
-              {m.id === "connection" && (
-                <div className="nav-group">创作流程</div>
-              )}
-              <button
-                className={"nav-item" + (page === m.id ? " active" : "")}
-                aria-label={m.name}
-                title={m.name}
-                aria-current={page === m.id ? "page" : undefined}
-                onClick={() => go(m.id)}
-              >
-                <m.icon />
-                <span>{m.name}</span>
-              </button>
-            </div>
-          ))}
+          {menu
+            .filter((m) => library || (m.id !== "works" && m.id !== "publish"))
+            .map((m) => (
+              <div key={m.id}>
+                {m.id === "works" && (
+                  <div className="nav-group">成片与交付</div>
+                )}
+                {m.id === "connection" && (
+                  <div className="nav-group">创作流程</div>
+                )}
+                <button
+                  className={"nav-item" + (page === m.id ? " active" : "")}
+                  aria-label={m.name}
+                  title={m.name}
+                  aria-current={page === m.id ? "page" : undefined}
+                  onClick={() => go(m.id)}
+                >
+                  <m.icon />
+                  <span>{m.name}</span>
+                </button>
+              </div>
+            ))}
         </nav>
         <div className="nav-footer">
           <button
@@ -319,31 +374,45 @@ export function Workbench({
             <Menu />
           </button>
           <span className="crumb">
-            内容创作 <ChevronRight size={15} />
+            {archivePage ? "成片与交付" : "内容创作"} <ChevronRight size={15} />
           </span>
           <b>{pageName}</b>
           <div className="flex-1" />
-          <button
-            className="search-trigger"
-            aria-label="打开搜索"
-            onClick={() => {
-              setQuery("");
-              setModal({ kind: "search" });
-            }}
-          >
-            <Search size={17} />
-            <span>搜索素材、选题</span>
-            <kbd>Ctrl K</kbd>
-          </button>
-          <button className="mode" onClick={() => setModal({ kind: "files" })}>
-            <i />
-            {excerpt
-              ? "课程节选"
-              : view.messages.source.mode === "mock"
-                ? "模拟数据"
-                : "文件导入"}
-            <ChevronDown size={14} />
-          </button>
+          {archivePage ? (
+            <span className="archive-device">
+              <HardDrive size={15} />
+              本机工作区
+            </span>
+          ) : (
+            <>
+              <button
+                className="search-trigger"
+                aria-label="打开搜索"
+                onClick={() => {
+                  setQuery("");
+                  setModal({ kind: "search" });
+                }}
+              >
+                <Search size={17} />
+                <span>
+                  {Lookup ? "搜索原话、素材、选题" : "搜索素材、选题"}
+                </span>
+                <kbd>Ctrl K</kbd>
+              </button>
+              <button
+                className="mode"
+                onClick={() => setModal({ kind: "files" })}
+              >
+                <i />
+                {excerpt
+                  ? "课程节选"
+                  : view.messages.source.mode === "mock"
+                    ? "模拟数据"
+                    : "文件导入"}
+                <ChevronDown size={14} />
+              </button>
+            </>
+          )}
         </header>
         <main>
           {error && (
@@ -357,9 +426,10 @@ export function Workbench({
               {notice}
             </div>
           )}
-          {view.batchId && (
+          {view.batchId && !archivePage && (
             <div className="batch-bar">
               <span>
+                {page === "video" ? "当前草稿来源 · " : ""}
                 {view.messages.source.groupName} · 批次{" "}
                 {view.batchId.slice(0, 8)}
               </span>
@@ -371,7 +441,10 @@ export function Workbench({
               )}
             </div>
           )}
-          {page === "home" && <Dashboard {...{ data, go, open, inspect }} />}
+          {page === "home" && (
+            <Dashboard recent={recent?.(go)} {...{ data, go, open, inspect }} />
+          )}
+          {archivePage && library?.(page, filter, go, setCopyDirty)}
           {page === "drafts" && (
             <Drafts
               key={data.batchId ?? data.messages.source.groupId}
@@ -387,6 +460,14 @@ export function Workbench({
           )}
           {page === "connection" && (
             <Connection
+              search={
+                Lookup
+                  ? (summary) => {
+                      setQuery("");
+                      setModal({ kind: "search", summary });
+                    }
+                  : undefined
+              }
               data={view}
               next={() => go("assets")}
               imports={imports?.((catalog, duplicate) => {
@@ -445,6 +526,7 @@ export function Workbench({
                     ? { ...old, result }
                     : old,
                 ),
+              go,
             )}
           {page === "video" && !videoPage && (
             <Video
@@ -470,10 +552,16 @@ export function Workbench({
           }
         >
           {modal.kind === "source" && (
-            <Sources data={view} topicId={modal.topicId} focus={modal.focus} />
+            <Sources
+              locate={locate}
+              data={view}
+              topicId={modal.topicId}
+              focus={modal.focus}
+            />
           )}
           {modal.kind === "asset" && (
             <Messages
+              locate={locate}
               items={view.messages.items.filter((m) =>
                 modal.asset.contextIds.includes(m.id),
               )}
@@ -540,40 +628,34 @@ export function Workbench({
               <p>{helpText}</p>
             </div>
           )}
-          {modal.kind === "search" && (
-            <>
-              <label className="field flex gap-2 mb-4 items-center">
-                <Search size={16} />
-                <input
-                  type="search"
-                  placeholder="搜索素材、原话或选题"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </label>
-              {matches.map((t) => (
-                <button className="pick" key={t.id} onClick={() => open(t)}>
-                  <span className="tag">选题</span>
-                  <span>{t.title}</span>
-                  <ArrowRight className="ml-auto" size={15} />
-                </button>
-              ))}
-              {found.map((a) => (
-                <button
-                  className="pick"
-                  key={a.id}
-                  onClick={() => showAsset(a)}
-                >
-                  <span className="tag">素材</span>
-                  <span>{a.title}</span>
-                  <ArrowRight className="ml-auto" size={15} />
-                </button>
-              ))}
-              {!matches.length && !found.length && (
-                <p className="muted">没有找到内容，试试“周报”或“会议”。</p>
-              )}
-            </>
-          )}
+          {modal.kind === "search" &&
+            (Lookup ? (
+              <Lookup
+                data={view}
+                query={query}
+                setQuery={setQuery}
+                summary={modal.summary}
+                startId={modal.startId}
+              >
+                {picks}
+              </Lookup>
+            ) : (
+              <>
+                <label className="field flex gap-2 mb-4 items-center">
+                  <Search size={16} />
+                  <input
+                    type="search"
+                    placeholder="搜索素材、原话或选题"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </label>
+                {picks}
+                {!matches.length && !found.length && (
+                  <p className="muted">没有找到内容，试试“周报”或“会议”。</p>
+                )}
+              </>
+            ))}
         </Modal>
       )}
     </div>
