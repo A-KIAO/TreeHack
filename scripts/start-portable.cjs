@@ -3,8 +3,11 @@ const { createServer } = require("node:net");
 const { once } = require("node:events");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { join } = require("node:path");
-const { mkdirSync, accessSync, constants } = require("node:fs");
+const { mkdirSync, accessSync, constants, existsSync } = require("node:fs");
 const host = "127.0.0.1";
+const isWin = process.platform === "win32";
+const nodeExe = isWin ? "app/node.exe" : "app/node";
+const pythonExe = isWin ? "python/python.exe" : "python/bin/python3.14";
 const children = [];
 const env = Object.fromEntries(
   Object.entries(process.env).filter(
@@ -22,6 +25,10 @@ Object.assign(env, {
   HOSTNAME: host,
   WORKBENCH_DB: join(data, "studio.sqlite"),
 });
+// 体验包把原样的 wechat-reader 放在根目录。安装/授权后仍从 ~/.wxdb 读取它的档案。
+if (existsSync(join(__dirname, "wechat-reader", "wx.py"))) {
+  env.SHIJU_WX_READER = join(__dirname, "wechat-reader");
+}
 let stopping = false;
 function stop(code) {
   if (stopping) return;
@@ -76,7 +83,7 @@ async function main() {
   console.log("拾句 Studio · 队内体验版  /  正在启动本地服务…");
   env.WORKBENCH_ENGINE_PORT = await freePort();
   start(
-    "python/python.exe",
+    pythonExe,
     [
       "-X",
       "utf8",
@@ -95,20 +102,27 @@ async function main() {
     (h) => h.version === "0.5" && h.shared === false && h.ok === true,
   );
   env.PORT = await freePort();
-  start("app/node.exe", ["server.js"], "app", "工作台");
+  start(nodeExe, ["server.js"], "app", "工作台");
   const url = "http://" + host + ":" + env.PORT;
   await waitFor(url + "/api/workspace", (w) => w.script?.version > 0);
   console.log("工作台已就绪 " + url);
   console.log("请保留本窗口。如未自动打开，请复制上方工作台网址到浏览器。");
   console.log(
-    "等视频生成完成后，在这里按回车退出。重新启动请再次双击启动拾句。",
+    "等视频生成完成后，在这里按回车退出。重新启动请再次双击" +
+      (isWin ? "启动拾句.cmd" : "启动拾句.command") +
+      "。",
   );
   if (!process.argv.includes("--no-browser")) {
-    const browser = spawn(
-      join(env.SystemRoot || "C:\\Windows", "System32", "rundll32.exe"),
-      ["url.dll,FileProtocolHandler", url],
-      { windowsHide: true, stdio: "ignore", detached: true },
-    );
+    const browser = isWin
+      ? spawn(
+          join(env.SystemRoot || "C:\\Windows", "System32", "rundll32.exe"),
+          ["url.dll,FileProtocolHandler", url],
+          { windowsHide: true, stdio: "ignore", detached: true },
+        )
+      : spawn(process.platform === "darwin" ? "open" : "xdg-open", [url], {
+          stdio: "ignore",
+          detached: true,
+        });
     browser.on("error", () => console.log("请手动打开工作台网址。"));
     browser.unref();
   }

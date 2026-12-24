@@ -4,6 +4,9 @@ import { assetLabels, type Catalog } from "../../contracts/index.ts";
 import { inspectPair, fileLimit, type BatchInfo } from "./intake.ts";
 import { WechatPicker } from "./wechat-picker.tsx";
 import { readExport, type ExportRow } from "./wechat-export.ts";
+import { WxReaderPanel } from "./wechat-reader-panel.tsx";
+import type { WxReadSource } from "./wechat-reader.ts";
+import { sourceLabel } from "../../lib/source-label.ts";
 
 async function request<T>(path = "", init?: RequestInit) {
   const res = await fetch("/api/materials" + path, {
@@ -30,10 +33,10 @@ export function ImportPanel({
 }) {
   const [list, setList] = useState<BatchInfo[]>([]);
   const [id, setId] = useState("");
-  const [dual, setDual] = useState(false);
+  const [mode, setMode] = useState<"file" | "dual" | "reader">("file");
+  const [source, setSource] = useState<WxReadSource>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const [ok, setOk] = useState(false);
   const [rows, setRows] = useState<ExportRow[]>([]);
   const [preview, setPreview] = useState<Pair>();
   const files = useRef<Partial<Record<(typeof names)[number], File>>>({});
@@ -60,7 +63,7 @@ export function ImportPanel({
     setError("");
     setRows([]);
     setPreview(undefined);
-    setOk(false);
+    setSource(undefined);
   }
   async function choose(file?: File, name?: (typeof names)[number]) {
     reset();
@@ -93,7 +96,7 @@ export function ImportPanel({
     }
   }
   async function openBatch(save: boolean) {
-    if (pending || (save && (!ok || !preview))) return;
+    if (pending || (save && !preview)) return;
     setPending(true);
     setError("");
     try {
@@ -121,16 +124,22 @@ export function ImportPanel({
           导入素材
         </h2>
         <div className="intake-tabs">
-          {["微信单文件", "双文件导入"].map((label, i) => (
+          {(
+            [
+              ["file", "微信单文件"],
+              ["dual", "双文件导入"],
+              ["reader", "微信历史读取"],
+            ] as const
+          ).map(([value, label]) => (
             <button
-              key={label}
-              aria-pressed={dual === Boolean(i)}
+              key={value}
+              aria-pressed={mode === value}
               disabled={pending}
               onClick={() => {
-                if (dual !== Boolean(i)) {
+                if (mode !== value) {
                   reset();
                   files.current = {};
-                  setDual(Boolean(i));
+                  setMode(value);
                 }
               }}
             >
@@ -140,7 +149,7 @@ export function ImportPanel({
         </div>
       </div>
       <fieldset disabled={pending}>
-        {dual ? (
+        {mode === "dual" ? (
           <>
             <p className="muted">
               选择同一批次的两个 UTF-8 JSON 文件，合计不超过 2 MiB。
@@ -159,7 +168,7 @@ export function ImportPanel({
               ))}
             </div>
           </>
-        ) : (
+        ) : mode === "file" ? (
           <>
             <p className="muted">
               选择单个群的已授权明文 JSON 或 CSV，最多 8
@@ -174,29 +183,37 @@ export function ImportPanel({
                 onChange={(e) => void choose(e.target.files?.[0])}
               />
             </label>
-            {rows.length > 0 && (
-              <WechatPicker
-                key={token.current}
-                rows={rows}
-                preview={(pair) => {
-                  setOk(false);
-                  setError("");
-                  setPreview(
-                    pair ? { pair, inferred: 0, local: false } : undefined,
-                  );
-                }}
-              />
-            )}
           </>
+        ) : (
+          <WxReaderPanel
+            disabled={pending}
+            onStart={() => reset()}
+            onRows={(data) => {
+              reset();
+              setRows(data.rows);
+              setSource(data.source);
+            }}
+          />
+        )}
+        {mode !== "dual" && rows.length > 0 && (
+          <WechatPicker
+            key={token.current}
+            rows={rows}
+            source={source}
+            preview={(pair) => {
+              setError("");
+              setPreview(
+                pair ? { pair, inferred: 0, local: false } : undefined,
+              );
+            }}
+          />
         )}
         {preview && (
           <div className="intake-check">
             <b>
               {preview.pair.messages.source.groupName} ·{" "}
-              {preview.pair.messages.source.mode === "mock"
-                ? "模拟数据"
-                : "本机导入"}{" "}
-              · {preview.pair.messages.items.length} 条消息 ·{" "}
+              {sourceLabel(preview.pair.messages.source)} ·{" "}
+              {preview.pair.messages.items.length} 条消息 ·{" "}
               {preview.pair.assets.items.length} 条素材
             </b>
             {(preview.local || preview.inferred > 0) && (
@@ -228,20 +245,12 @@ export function ImportPanel({
                 ))}
               </details>
             </div>
-            <label className="consent">
-              <input
-                type="checkbox"
-                checked={ok}
-                onChange={(e) => setOk(e.target.checked)}
-              />
-              已核对来源、素材类型和原话，确认有权在本机保存，且已脱敏。
-            </label>
-            <button
-              className="primary"
-              disabled={!ok}
-              onClick={() => void openBatch(true)}
-            >
-              本机导入
+            <p className="muted">
+              点击“确认无误，本机导入”即表示已核对来源、素材类型和原话，
+              确认有权在本机保存，且已脱敏。
+            </p>
+            <button className="primary" onClick={() => void openBatch(true)}>
+              确认无误，本机导入
             </button>
           </div>
         )}

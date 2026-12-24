@@ -780,9 +780,9 @@ try {
         buffer: Buffer.from("\uFEFF" + JSON.stringify(pair[k])),
       });
     }
-    const confirm = page.getByRole("checkbox", { name: /已核对来源/ });
+    const confirm = button("确认无误，本机导入");
     await confirm.waitFor();
-    assert.ok(await button("本机导入").isDisabled());
+    assert.equal(await confirm.isDisabled(), false);
     assert.equal((await listBatches()).length, i);
     if (!i) {
       await snap("import");
@@ -791,8 +791,7 @@ try {
       await snap("import-mobile");
       await page.setViewportSize({ width: 1440, height: 960 });
     }
-    await confirm.check();
-    await button("本机导入").click();
+    await confirm.click();
     const cards = page.locator("main article");
     await cards.nth(2).waitFor();
     assert.equal(await cards.count(), 3);
@@ -917,6 +916,7 @@ try {
       });
     }
     await page.getByLabel("讲师发言人").selectOption("3");
+    assert.equal(await page.locator(".wx-candidate").count(), 2);
     await page.getByLabel("模拟样例").check();
     assert.equal(await page.getByLabel("原问题").inputValue(), "wx-1");
     assert.equal(
@@ -924,7 +924,7 @@ try {
       "第一次用 AI 写周报，要学三个工具吗？",
     );
     await page.getByRole("checkbox", { name: /先把本周/ }).check();
-    await button("加入待导入").click();
+    await button("确认这组问答").click();
     if (!i) {
       await snap("wechat");
       await page.setViewportSize({ width: 375, height: 812 });
@@ -933,11 +933,10 @@ try {
       await page.setViewportSize({ width: 1440, height: 960 });
     }
     assert.equal((await listBatches()).length, 2 + i);
-    await page.getByRole("checkbox", { name: /已核对来源/ }).check();
     const selection = page.waitForRequest(
       (r) => r.url() === materials && r.method() === "POST",
     );
-    await button("本机导入").click();
+    await button("确认无误，本机导入").click();
     const request = (await selection).postDataJSON();
     assert.doesNotMatch(
       JSON.stringify(request),
@@ -1049,6 +1048,58 @@ try {
     );
   }
   console.log("微信明文单文件导入、只保存所选消息、跨日引用和离线起稿通过");
+  await button("社群接入").click();
+  await button("微信历史读取").click();
+  await page.locator("summary").filter({ hasText: "没有直连" }).click();
+  const [readerReply] = await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        r.url() === url + "/api/materials/wechat" &&
+        r.request().method() === "POST",
+    ),
+    page
+      .locator('[name="wx-read-json"]')
+      .setInputFiles("mocks/import/wechat-reader.json"),
+  ]);
+  assert.equal(readerReply.status(), 200);
+  await page.getByText(/读到「模拟答疑群」：可用文字 9 条/).waitFor();
+  assert.equal(await page.getByLabel("模拟样例").count(), 0);
+  await page.getByLabel("讲师发言人").selectOption("3");
+  assert.equal(await page.locator(".wx-candidate").count(), 2);
+  assert.equal(await page.getByLabel("原问题").inputValue(), "wxr-1001");
+  assert.equal(
+    await page.getByLabel("素材标题").inputValue(),
+    "第一次用 AI 写周报，要学三个工具吗？",
+  );
+  await button("确认这组问答").click();
+  await page.locator(".intake-check").getByText("微信读取").waitFor();
+  const readerSubmit = page.waitForRequest(
+    (r) => r.url() === materials && r.method() === "POST",
+  );
+  await button("确认无误，本机导入").click();
+  const readerRequest = (await readerSubmit).postDataJSON();
+  assert.equal(readerRequest.pair.messages.source.mode, "import");
+  assert.equal(readerRequest.pair.messages.source.platform, "wechat-reader");
+  assert.equal(readerRequest.pair.messages.source.groupName, "微信读取群");
+  assert.match(
+    readerRequest.pair.messages.source.groupId,
+    /^wxr-[a-f0-9]{24}$/,
+  );
+  assert.deepEqual(
+    readerRequest.pair.messages.items.map((m) => m.id),
+    ["wxr-1001", "wxr-1003", "wxr-1004"],
+  );
+  assert.equal(readerRequest.pair.assets.items[0].answers.length, 2);
+  assert.equal(readerRequest.pair.messages.items[1].replyTo, "wxr-1001");
+  assert.doesNotMatch(
+    JSON.stringify(readerRequest),
+    /wxid_|demo@chatroom|学员甲|学员乙|讲师甲/,
+  );
+  const readerBatches = await listBatches();
+  assert.equal(readerBatches[0].mode, "import");
+  assert.equal(readerBatches[0].count, 1);
+  await page.getByText("微信读取", { exact: true }).first().waitFor();
+  console.log("wechat-reader wx read JSON 的解析、人工选择、匿名导入批次通过");
   const invalid = await page.request.post(url + "/api/workspace", {
     data: { action: "broken" },
   });

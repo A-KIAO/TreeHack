@@ -13,6 +13,7 @@ import {
   type Catalog,
   type Asset,
 } from "@/contracts";
+import { sourceLabel } from "@/lib/source-label";
 
 export function Messages({
   items,
@@ -72,9 +73,7 @@ export function Sources({
         {data.messages.source.groupName} · {messages[0].time.slice(0, 10)} ·
         {data.messages.source.platform === "shiju_excerpt"
           ? "团队提供，未独立核对原 PDF"
-          : data.messages.source.mode === "mock"
-            ? "模拟数据"
-            : "本机文件导入"}
+          : sourceLabel(data.messages.source)}
       </p>
       <Messages
         items={messages}
@@ -107,7 +106,7 @@ export function Connection({
           data.messages.source.platform === "shiju_excerpt"
             ? "课程节选与编导设问，未读取社群历史。"
             : imports
-              ? "选择已获授权的文件，在本机核对来源。不会自动读取微信或调用模型。"
+              ? "可从已授权的文件导入，或调用本机已授权的 wechat-reader 读取历史；核对后再保存，不调用模型。"
               : "当前使用本地模拟消息，尚未连接真实社群。"
         }
       />
@@ -136,7 +135,9 @@ export function Connection({
             ? "节选与设问"
             : data.messages.source.mode === "mock"
               ? "模拟群聊"
-              : "导入原话"}
+              : data.messages.source.platform === "wechat-reader"
+                ? "微信读取原话"
+                : "导入原话"}
         </h2>
         {search && (
           <div className="row-actions mb-4">

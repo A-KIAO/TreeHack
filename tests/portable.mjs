@@ -20,6 +20,17 @@ assert.ok(
 assert.ok(
   readFileSync(join(root, "启动拾句.cmd"), "utf8").includes("start.cjs"),
 );
+assert.ok(existsSync(join(root, "wechat-reader", "wx.py")), "缺少随包读取器");
+assert.ok(existsSync(join(root, "wechat-reader", "LICENSE")), "缺少读取器许可");
+assert.ok(
+  readFileSync(join(root, "连接微信.cmd"), "utf8").includes("install.ps1"),
+  "缺少微信连接入口",
+);
+assert.match(readFileSync(join(root, "先读我.txt"), "utf8"), /微信历史读取/);
+assert.match(
+  readFileSync(join(root, "start.cjs"), "utf8"),
+  /SHIJU_WX_READER/,
+);
 const env = {
   SystemRoot: process.env.SystemRoot,
   Path: join(process.env.SystemRoot, "System32"),
@@ -64,6 +75,10 @@ await boot(async (url) => {
       viewport: { width: 1440, height: 920 },
     });
     await page.goto(url, { waitUntil: "networkidle" });
+    const reader = await (await fetch(url + "/api/materials/wechat")).json();
+    assert.equal(typeof reader.available, "boolean");
+    if (!reader.available)
+      assert.match(reader.hint ?? "", /wechat-reader|连接微信/);
     const click = (name) =>
       page
         .getByRole("button", { name, exact: true })
@@ -100,6 +115,10 @@ await boot(async (url) => {
     assert.equal(sheet.display_mode, "caption");
     assert.equal(sheet.scriptId, "s-t01");
     assert.equal(sheet.version, 1);
+    const mp4 = Buffer.from(await (await fetch(url + old)).arrayBuffer());
+    assert.ok(mp4.includes(Buffer.from("soun")), "成片缺少音轨标识");
+    assert.ok(mp4.includes(Buffer.from("mp4a")), "成片缺少 AAC 音轨");
+    console.log("便携包成片含音轨", mp4.length);
     await click("返回改稿");
     await page.getByLabel("分镜 1 旁白").fill("验证换电脑后的独立草稿保存。");
     await click("保存草稿");

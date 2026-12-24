@@ -1,6 +1,13 @@
 import { useMemo, useState } from "react";
-import { makePair, type ExportRow, type Selection } from "./wechat-export.ts";
+import {
+  linkedPicks,
+  makePair,
+  type ExportRow,
+  type LinkedPick,
+  type Selection,
+} from "./wechat-export.ts";
 import { type inspectPair } from "./intake.ts";
+import type { WxReadSource } from "./wechat-reader.ts";
 import { assetLabels } from "../../contracts/index.ts";
 
 function label(r: ExportRow) {
@@ -15,12 +22,14 @@ function label(r: ExportRow) {
 export function WechatPicker({
   rows,
   preview,
+  source,
 }: {
   rows: ExportRow[];
   preview: (pair?: ReturnType<typeof inspectPair>["pair"]) => void;
+  source?: WxReadSource;
 }) {
   const [teacher, setTeacher] = useState(0);
-  const [group, setGroup] = useState("微信单群");
+  const [group, setGroup] = useState(source ? "微信读取群" : "微信单群");
   const [mock, setMock] = useState(false);
   const [query, setQuery] = useState("");
   const [first, setFirst] = useState("");
@@ -35,7 +44,23 @@ export function WechatPicker({
       if (!list.has(row.person)) list.set(row.person, row);
     return [...list.values()];
   }, [rows]);
+  const counts = useMemo(() => {
+    const list = new Map<number, number>();
+    for (const row of rows)
+      list.set(row.person, (list.get(row.person) ?? 0) + 1);
+    return list;
+  }, [rows]);
   const chosen = new Set(choices.flatMap((c) => c.answers));
+  const usedRows = new Set(
+    choices.flatMap((c) => [...(c.question ? [c.question] : []), ...c.answers]),
+  );
+  const candidates = teacher
+    ? linkedPicks(rows, teacher).filter(
+        (c) =>
+          c.answers.every((id) => !usedRows.has(id)) &&
+          !(c.question && usedRows.has(c.question)),
+      )
+    : [];
   const options = rows.filter(
     (r) =>
       r.person === teacher &&
@@ -50,6 +75,12 @@ export function WechatPicker({
         .slice(index + 1, index + 16)
         .filter((r) => r.person === teacher && !chosen.has(r.id))
     : [];
+  if (entry)
+    for (const id of more) {
+      const row = rows.find((r) => r.id === id);
+      if (row && !following.includes(row)) following.push(row);
+    }
+  following.sort((a, b) => rows.indexOf(a) - rows.indexOf(b));
   const prompts = earlier.slice(-500);
   if (entry?.replyTo && !prompts.some((r) => r.id === entry.replyTo)) {
     const linked = earlier.find((r) => r.id === entry.replyTo);
@@ -67,12 +98,25 @@ export function WechatPicker({
     setMore([]);
     setError("");
   }
+  function chooseCandidate(pick: LinkedPick) {
+    const firstAnswer = pick.answers[0];
+    setFirst(firstAnswer ?? "");
+    setQuestion(pick.question ?? "");
+    setTitle(
+      suggestedTitle(
+        rows.find((r) => r.id === firstAnswer),
+        pick.question ?? "",
+      ),
+    );
+    setMore(pick.answers.slice(1));
+    setError("");
+  }
   function update(picks: Selection[], alias = group, example = mock) {
     setError("");
     try {
       preview(
         picks.length
-          ? makePair(rows, teacher, picks, alias, example)
+          ? makePair(rows, teacher, picks, alias, example, source)
           : undefined,
       );
       setChoices(picks);
@@ -96,7 +140,10 @@ export function WechatPicker({
         {rows[0].time.slice(0, 16).replace("T", " ")} 至{" "}
         {rows.at(-1)!.time.slice(0, 16).replace("T", " ")}
         。已跳过撤回及非文字消息。导出以北京时间为准，重名发言人请另行核对。
+        {source &&
+          " 本次来自 wechat-reader 的授权读取；#wxr-编号保留读取器消息号，便于回查原消息。"}
       </p>
+      <p className="wx-step">第 1 步 · 谁是讲师？</p>
       <div className="intake-grid">
         <label>
           群代号
@@ -121,31 +168,80 @@ export function WechatPicker({
               const person = Number(e.target.value);
               setTeacher(person);
               setQuery("");
-              select(rows.find((r) => r.person === person));
+              const linked = linkedPicks(rows, person).find((pick) =>
+                pick.answers.every((id) => !usedRows.has(id)),
+              );
+              if (linked) chooseCandidate(linked);
+              else select(rows.find((r) => r.person === person));
             }}
           >
-            <option value={0}>按发言内容识别讲师</option>
+            <option value={0}>请选择讲师发言人</option>
             {people.map((r) => (
               <option key={r.person} value={r.person}>
-                {label(r)}
+                发言人 {r.person} · {counts.get(r.person) ?? 0} 条发言 ·{" "}
+                {r.time.slice(5, 16).replace("T", " ")} · {r.text.slice(0, 42)}
               </option>
             ))}
           </select>
         </label>
       </div>
-      <label className="consent">
-        <input
-          type="checkbox"
-          checked={mock}
-          onChange={(e) => {
-            setMock(e.target.checked);
-            update(choices, group, e.target.checked);
-          }}
-        />
-        模拟样例
-      </label>
+      {!source && (
+        <label className="consent">
+          <input
+            type="checkbox"
+            checked={mock}
+            onChange={(e) => {
+              setMock(e.target.checked);
+              update(choices, group, e.target.checked);
+            }}
+          />
+          模拟样例
+        </label>
+      )}
       {!!teacher && (
         <>
+          <p className="wx-step">第 2 步 · 核对讲师回复和原问题</p>
+          {candidates.length > 0 && (
+            <div className="wx-candidates">
+              <p className="muted">
+                按明确的回复/引用关系找到 {candidates.length}{" "}
+                组候选。点一张带到下方核对；
+                没有引用的讲师主动分享请用下面的下拉单独选择。
+              </p>
+              {candidates.slice(0, 12).map((pick) => {
+                const questionRow = pick.question
+                  ? rows.find((r) => r.id === pick.question)
+                  : undefined;
+                const answers = pick.answers
+                  .map((id) => rows.find((r) => r.id === id))
+                  .filter((r): r is ExportRow => !!r);
+                const active =
+                  first === pick.answers[0] && questionRow?.id === question;
+                return (
+                  <button
+                    type="button"
+                    key={questionRow?.id ?? pick.answers[0]}
+                    className={"wx-candidate" + (active ? " active" : "")}
+                    aria-pressed={active}
+                    onClick={() => chooseCandidate(pick)}
+                  >
+                    <span className="tag">
+                      {questionRow?.person === teacher
+                        ? "讲师自问自答"
+                        : "学员问答"}
+                    </span>
+                    <b>{suggestedTitle(answers[0], pick.question ?? "")}</b>
+                    {questionRow && <small>问：{questionRow.text}</small>}
+                    <small>答：{answers.map((r) => r.text).join(" ")}</small>
+                    <span className="link">点此带入下方核对</span>
+                  </button>
+                );
+              })}
+              {candidates.length > 12 && (
+                <p className="muted">只显示前 12 组，其余请在下方手动选择。</p>
+              )}
+            </div>
+          )}
           <div className="intake-grid">
             <label>
               查找讲师发言
@@ -184,6 +280,11 @@ export function WechatPicker({
           {entry && (
             <>
               <p className="wx-speech">{entry.text}</p>
+              {entry.replyTo && question === entry.replyTo && (
+                <p className="muted">
+                  已按引用关系带入原问题，请核对；不对可以改。
+                </p>
+              )}
               <div className="intake-grid">
                 <label>
                   原问题
@@ -231,7 +332,7 @@ export function WechatPicker({
               )}
               {following.length > 0 && (
                 <details open>
-                  <summary>合并后续讲师发言（可选）</summary>
+                  <summary>合并后续讲师回复（可选）</summary>
                   {following.map((r) => (
                     <label className="consent" key={r.id}>
                       <input
@@ -271,7 +372,7 @@ export function WechatPicker({
                     select();
                 }}
               >
-                加入待导入
+                确认这组问答
               </button>
             </>
           )}

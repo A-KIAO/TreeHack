@@ -15,6 +15,58 @@ export type Selection = {
   question: string | null;
   answers: string[];
 };
+export type ExportSource = {
+  platform: string;
+  groupId: string;
+  mode?: "sync" | "import";
+};
+export type LinkedPick = { question: string | null; answers: string[] };
+
+/**
+ * 只按明确的 replyTo 关系给出候选：学员提问 → 讲师回复 → 连续的讲师引用回复，
+ * 或同一位讲师的自问自答。没有引用链的讲师分享不猜，留给人工选择。
+ */
+export function linkedPicks(rows: ExportRow[], teacher: number): LinkedPick[] {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const answers = new Map<string, Set<string>>();
+  for (const row of rows) {
+    if (row.person !== teacher || !row.replyTo) continue;
+    const parent = byId.get(row.replyTo);
+    if (!parent) continue;
+    const root =
+      parent.person !== teacher ||
+      (parent.kind === "text" && parent.replyTo === null);
+    if (!root) continue;
+    if (!answers.has(parent.id)) answers.set(parent.id, new Set());
+    answers.get(parent.id)!.add(row.id);
+  }
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [root, picked] of answers) {
+      for (const row of rows) {
+        if (row.person !== teacher || row.id === root || picked.has(row.id))
+          continue;
+        if (
+          row.replyTo === root ||
+          (row.replyTo !== null && picked.has(row.replyTo))
+        ) {
+          picked.add(row.id);
+          changed = true;
+        }
+      }
+    }
+  }
+  return [...answers.entries()]
+    .map(([root, picked]) => ({
+      question: root,
+      answers: rows.filter((row) => picked.has(row.id)).map((row) => row.id),
+      order: rows.findIndex((row) => row.id === root),
+    }))
+    .filter((item) => item.order >= 0 && item.answers.length > 0)
+    .sort((a, b) => a.order - b.order)
+    .map(({ question, answers }) => ({ question, answers }));
+}
 const schema = z.object({
   time: z.string().regex(/^\d{4}-\d{2}-\d{2} \d\d:\d\d:\d\d$/),
   sender: z.string(),
@@ -62,7 +114,7 @@ function csvRows(text: string) {
     };
   });
 }
-function clean(text: string) {
+export function cleanExportText(text: string) {
   return mask(text)
     .replace(/@[^\s@，。！？、：:]+/g, "[提及]")
     .trim();
@@ -124,7 +176,7 @@ export function readExport(raw: string, csv: boolean): ExportRow[] {
       id,
       time: time.replace(" ", "T") + "+08:00",
       person: people.get(sender)!,
-      text: clean(plain),
+      text: cleanExportText(plain),
       kind,
       replyTo,
     });
@@ -140,6 +192,7 @@ export function makePair(
   picks: Selection[],
   group: string,
   mock: boolean,
+  source?: ExportSource,
 ) {
   const used = new Set<string>();
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -169,7 +222,7 @@ export function makePair(
     contextIds.forEach((id) => used.add(id));
     return {
       id: "asset-" + (i + 1),
-      title: clean(title),
+      title: cleanExportText(title),
       question: q ? ref(q) : null,
       assetType: q
         ? q.person === teacher
@@ -195,10 +248,10 @@ export function makePair(
     messages: {
       schemaVersion: 1,
       source: {
-        mode: mock ? "mock" : "import",
-        platform: "wechat",
-        groupName: clean(group),
-        groupId: "wechat-export",
+        mode: mock ? "mock" : (source?.mode ?? "import"),
+        platform: source?.platform ?? "wechat",
+        groupName: cleanExportText(group),
+        groupId: source?.groupId ?? "wechat-export",
       },
       items: messages,
     },

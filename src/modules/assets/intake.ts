@@ -10,7 +10,7 @@ export const fileLimit = 2 * 1024 * 1024;
 const inputSchema = z.object({
   messages: MessagesSchema.extend({
     source: MessagesSchema.shape.source.extend({
-      mode: z.enum(["mock", "import", "local"]),
+      mode: z.enum(["mock", "import", "sync", "local"]),
     }),
   }),
   assets: AssetsSchema,

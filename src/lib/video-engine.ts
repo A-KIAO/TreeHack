@@ -18,6 +18,7 @@ import {
 import { LocalError } from "./local-api.ts";
 import { type Result } from "../contracts/index.ts";
 import { parts, type LocalWorkspace } from "../modules/creation/studio.ts";
+import { sourceLabel } from "./source-label.ts";
 const legacy = process.env.WORKBENCH_LEGACY === "1";
 const port = legacy ? "8765" : process.env.WORKBENCH_ENGINE_PORT || "8766";
 if (!/^\d{1,5}$/.test(port)) throw Error("无效端口");
@@ -340,7 +341,7 @@ export async function videoAction(
             w.messages.source.groupName +
             (w.batchId
               ? " · " +
-                (w.messages.source.mode === "mock" ? "模拟" : "导入") +
+                sourceLabel(w.messages.source) +
                 " " +
                 w.batchId.slice(0, 8)
               : ""),

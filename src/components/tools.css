@@ -513,3 +513,43 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.wx-step {
+  margin: 0;
+  color: #344bc3;
+  font-size: 14px;
+  font-weight: 700;
+}
+.wx-candidates {
+  display: grid;
+  gap: 10px;
+}
+.wx-candidate {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #dce4f7;
+  border-radius: 12px;
+  background: #fbfcff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wx-candidate:hover,
+.wx-candidate.active {
+  border-color: #7187e4;
+  background: #f0f4ff;
+}
+.wx-candidate b {
+  font-size: 15px;
+}
+.wx-candidate small {
+  color: #596987;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.wx-candidate .link {
+  padding: 0;
+}

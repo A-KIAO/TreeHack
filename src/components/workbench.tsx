@@ -31,6 +31,7 @@ import { Dashboard, Drafts, type Section } from "./dashboard";
 import { Modal, download } from "./ui";
 import type { LookupProps } from "../modules/assets/lookup";
 import type { LocalWorkspace } from "../modules/creation/studio.ts";
+import { sourceLabel } from "@/lib/source-label";
 
 const menu = [
   { id: "home", name: "工作台", icon: LayoutDashboard },
@@ -404,11 +405,7 @@ export function Workbench({
                 onClick={() => setModal({ kind: "files" })}
               >
                 <i />
-                {excerpt
-                  ? "课程节选"
-                  : view.messages.source.mode === "mock"
-                    ? "模拟数据"
-                    : "文件导入"}
+                {sourceLabel(view.messages.source)}
                 <ChevronDown size={14} />
               </button>
             </>
