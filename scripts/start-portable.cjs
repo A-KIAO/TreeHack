@@ -80,7 +80,8 @@ async function waitFor(url, check) {
 async function main() {
   mkdirSync(data, { recursive: true });
   accessSync(data, constants.W_OK);
-  console.log("拾句 Studio · v0.7.0 电脑体验版  /  正在启动本地服务…");
+  const { version } = require("./app/package.json");
+  console.log(`拾句 Studio · v${version} 电脑体验版  /  正在启动本地服务…`);
   env.WORKBENCH_ENGINE_PORT = await freePort();
   start(
     pythonExe,
@@ -99,7 +100,12 @@ async function main() {
   );
   await waitFor(
     "http://" + host + ":" + env.WORKBENCH_ENGINE_PORT + "/api/health",
-    (h) => h.version === "0.5" && h.shared === false && h.ok === true,
+    (h) =>
+      h.service === "shiju-motion" &&
+      h.version === "0.7" &&
+      h.shared === false &&
+      h.auth_required === false &&
+      h.ok === true,
   );
   env.PORT = await freePort();
   start(nodeExe, ["server.js"], "app", "工作台");

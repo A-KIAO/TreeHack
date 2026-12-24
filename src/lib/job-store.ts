@@ -17,6 +17,7 @@ export function initJobs(db: DatabaseSync) {
   id TEXT NOT NULL,version INTEGER NOT NULL,task TEXT PRIMARY KEY,started INTEGER NOT NULL,body TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS renders_by_script ON renders(id,version,started);
   CREATE TABLE IF NOT EXISTS works (task TEXT PRIMARY KEY,finished INTEGER NOT NULL,snapshot TEXT NOT NULL,video BLOB NOT NULL,cover BLOB NOT NULL,publish BLOB NOT NULL);
+  CREATE TABLE IF NOT EXISTS contact_sheets (task TEXT PRIMARY KEY REFERENCES works(task),image BLOB NOT NULL);
   CREATE TABLE IF NOT EXISTS publications (task TEXT PRIMARY KEY REFERENCES works(task), revision INTEGER NOT NULL, body TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS metrics (time TEXT NOT NULL,op TEXT NOT NULL,version INTEGER,elapsed INTEGER NOT NULL,code INTEGER NOT NULL,tokens INTEGER);`);
 }

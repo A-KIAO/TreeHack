@@ -12,6 +12,7 @@ import json
 import shutil
 import struct
 import sys
+from portable_assets import VERSION, check_build, check_dependencies, mac_python_mode, video_assets
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -21,7 +22,7 @@ parser.add_argument("--reader", required=True, help="原样 wechat-reader 目录
 parser.add_argument("--node", required=True, help="解压的 macOS Node 目录（含 bin/node）")
 parser.add_argument("--python", required=True, help="解压的 macOS Python 目录（含 bin/python3.14）")
 parser.add_argument("--sharp", required=True, help="macOS node_modules/@img 目录（含 sharp-darwin-*）")
-parser.add_argument("--out", help="输出 ZIP；默认 dist/拾句Studio-macOS-<arch>-v0.7.0.zip")
+parser.add_argument("--out", help=f"输出 ZIP；默认 dist/拾句Studio-macOS-<arch>-v{VERSION}.zip")
 args = parser.parse_args()
 
 if args.arch != "arm64":
@@ -34,9 +35,12 @@ sharp_dir = Path(args.sharp).resolve()
 out = (
     Path(args.out).resolve()
     if args.out
-    else root / "dist" / ("拾句Studio-macOS-" + args.arch + "-v0.7.0.zip")
+    else root / "dist" / f"拾句Studio-macOS-{args.arch}-v{VERSION}.zip"
 )
 standalone = build / ".next" / "standalone"
+check_build(build)
+assets = video_assets(root)
+check_dependencies(python_dir / "lib/python3.14/site-packages", assets)
 node_bin = node_dir / "bin" / "node"
 python_bin = python_dir / "bin" / "python3.14"
 for path in (
@@ -85,11 +89,6 @@ def clean(file):
         if b"OneDrive" in contents or "黑客松比赛".encode() in contents:
             raise ValueError(f"发现本机路径 {file}")
     return contents
-
-
-def engine_asset(name):
-    # v0.6.4 起恢复原引擎自带的程序合成配乐（music.py）；不再改成无声版本。
-    return root / ".data" / "shiju-engine-v05" / name
 
 
 START_COMMAND = """#!/bin/bash
@@ -162,7 +161,7 @@ with ZipFile(temp, "x", compression=ZIP_DEFLATED, compresslevel=4) as z:
         dest = "python/" + "/".join(parts)
         if dest in {"python/bin/python3.14", "python/lib/libpython3.14.dylib"}:
             continue
-        mode = EXEC if len(parts) > 1 and parts[0] == "bin" else 0o644
+        mode = mac_python_mode(Path(*parts))
         add(z, dest, file, mode)
 
     for file, parts in files(standalone):
@@ -177,7 +176,8 @@ with ZipFile(temp, "x", compression=ZIP_DEFLATED, compresslevel=4) as z:
         add(z, "app/" + "/".join(parts), clean(file) if parts[0] != "node_modules" else file)
     for file, parts in files(build / ".next" / "static"):
         add(z, "app/.next/static/" + "/".join(parts), clean(file))
-    add(z, "app/public/creative-flow.svg", root / "public" / "creative-flow.svg")
+    for dest, source in assets:
+        add(z, dest, source)
     add(z, "app/src/modules/creation/examples.json", root / "src" / "modules" / "creation" / "examples.json")
     for name in ("messages", "assets", "topics", "script", "result"):
         add(z, f"app/mocks/{name}.json", root / f"mocks/{name}.json")
@@ -185,21 +185,6 @@ with ZipFile(temp, "x", compression=ZIP_DEFLATED, compresslevel=4) as z:
     for name in ("sharp-darwin-arm64", "sharp-libvips-darwin-arm64"):
         for file, parts in files(sharp_dir / name):
             add(z, "app/node_modules/@img/" + name + "/" + "/".join(parts), file)
-
-    for name in (
-        "director.py",
-        "themes.py",
-        "stage.py",
-        "render.py",
-        "music.py",
-        "server.py",
-        "self_check.py",
-        "requirements.txt",
-        "index.html",
-        "weekly.json",
-        "focus.json",
-    ):
-        add(z, "engine/" + name, engine_asset(name))
 
     for name in ("wechat-export.json", "messages.json", "assets.json", "wechat-reader.json"):
         add(z, "练习样例/" + name, root / "mocks" / "import" / name)

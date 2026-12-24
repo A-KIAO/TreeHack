@@ -1,6 +1,7 @@
 "use client";
 import type { Workspace } from "@/contracts";
 import { Workbench } from "./workbench";
+import { GuideProvider } from "./onboarding";
 import { RewriteButton } from "./rewrite-button";
 import { ConnectedVideo } from "../modules/video/connected";
 import { Creator, Review } from "../modules/creation/creator";
@@ -10,7 +11,16 @@ import { WorkLibrary, RecentWorks } from "../modules/video/library";
 import "./tools.css";
 import "../modules/assets/lookup.css";
 import "../modules/video/library.css";
+import "./onboarding.css";
 export function LocalWorkbench({ initial }: { initial: Workspace }) {
+  return (
+    <GuideProvider initial={initial}>
+      <Studio initial={initial} />
+    </GuideProvider>
+  );
+}
+
+function Studio({ initial }: { initial: Workspace }) {
   return (
     <Workbench
       initial={initial}
@@ -19,7 +29,7 @@ export function LocalWorkbench({ initial }: { initial: Workspace }) {
         <div className="local-guide">
           <h3>先做一条示例视频</h3>
           <p>
-            首次打开时点「用示例做视频」，也可以从侧栏进入「视频中心」。点「预览分镜」检查画面，确认后点「生成视频」。这一步在本机完成，无需密钥。
+            首页点「用示例做视频」。在视频中心选择风格后，点「预览分镜」核对当前脚本的文字和时长，再点「生成视频」。风格示例使用固定文案。试做无需密钥。
           </p>
           <h3>换成自己的素材</h3>
           <p>
@@ -31,7 +41,7 @@ export function LocalWorkbench({ initial }: { initial: Workspace }) {
           </p>
           <h3>找回作品和原话</h3>
           <p>
-            生成完成后，到「作品库」播放、看出处和下载视频、封面及发布单。「发布中心」可以整理文案，需自行到目标平台发布。按
+            生成完成后，点「查看本条作品」回看视频、核对原话或下载文件。重新生成会在「作品库」里保留两条记录。「发布中心」只整理文案，发布需自行操作。按
             Ctrl+K 或 ⌘K 可检索本机已导入的原话。
           </p>
           <h3>退出和重新打开</h3>

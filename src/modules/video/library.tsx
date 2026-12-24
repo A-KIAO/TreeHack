@@ -21,6 +21,8 @@ import { Heading, download } from "../../components/ui";
 import type { Section } from "../../components/dashboard";
 import type { Work, Publication, PublicationCopy } from "../../lib/works.ts";
 import { Downloads } from "./connected";
+import { GuideHint } from "../../components/onboarding";
+import { MotionReview } from "./render-options";
 
 type Go = (page: Section, task?: string) => void;
 const stamp = (w: Work) =>
@@ -222,6 +224,12 @@ function WorkDetails({ work, go }: { work: Work; go: Go }) {
           </div>
           <p className="muted">已归档到本机 · {size(work.bytes)} · 仅供内测</p>
           <Downloads files={work.files} />
+          <MotionReview
+            key={work.task}
+            video={work.files.video}
+            settings={work.settings}
+            review={work.review}
+          />
           <button
             className="plain"
             onClick={() => download("script", work.script)}
@@ -737,6 +745,17 @@ export function WorkLibrary({
           )}
         </div>
       </Heading>
+      {records && !error && (
+        <GuideHint step={records.length ? 3 : 2} done={!!selected}>
+          {!records.length
+            ? "先到视频中心生成一条视频。完成后，作品和脚本会一起保存在这里。"
+            : !selected
+              ? "按标题或原话找作品。同名视频可以对照封面、脚本版本和作品编号。"
+              : publish
+                ? "核对标题和出处后点「保存文案」。这里保存在本机，发布需自行到目标平台操作。"
+                : "打开「原稿与出处」下的分镜，核对原话。还可以下载成片，或到发布中心整理文案。"}
+        </GuideHint>
+      )}
       {error ? (
         <section className="card shelf-miss" role="alert">
           无法读取本机作品。

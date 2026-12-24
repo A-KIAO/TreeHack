@@ -57,7 +57,25 @@ try {
   const upload = button("导入自己的素材");
   const edit = button("继续编辑");
   const home = () => button("工作台").click();
+  const guide = page.getByRole("region", { name: "新手引导" });
+  const snapshot = async (name) => {
+    if (process.env.PREVIEW_DIR)
+      await page.screenshot({
+        path: join(process.env.PREVIEW_DIR, name + ".png"),
+      });
+  };
+  const openGuide = async () => {
+    await button("使用说明").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "开启新手引导" })
+      .click();
+    await guide.waitFor();
+  };
   await page.goto(url, { waitUntil: "networkidle" });
+  assert.equal(await guide.count(), 1, "新用户需要直接看到简短步骤");
+  assert.equal(await guide.getByRole("listitem").count(), 3);
+  assert.equal(await page.getByRole("dialog").count(), 0);
   assert.equal(await demo.count(), 1, "初始示例缺少直接试做视频的入口");
   assert.doesNotMatch(await page.locator("body").innerText(), /Kiao|最近编辑/i);
   for (const [width, height] of [
@@ -86,6 +104,11 @@ try {
         path: join(process.env.PREVIEW_DIR, width + ".png"),
       });
   }
+  await button("跳过引导").click();
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await guide.count(), 0, "刷新不应重复显示跳过的引导");
+  assert.ok(await demo.isVisible());
+  await openGuide();
   await Promise.all([
     page.waitForResponse(
       (res) =>
@@ -96,6 +119,7 @@ try {
     demo.click(),
   ]);
   await button("预览分镜").waitFor();
+  assert.match(await guide.innerText(), /预览分镜/);
   assert.ok(await button("生成视频").isEnabled());
   assert.deepEqual(errors, [], "首次打开示例不得自动渲染或请求模型");
   await home();
@@ -105,40 +129,89 @@ try {
   assert.match(help, /预览分镜.*生成视频/s);
   assert.match(help, /作品库/);
   await page.keyboard.press("Escape");
+  await button("脚本草稿").click();
+  assert.match(await guide.innerText(), /继续编辑/);
+  await home();
   await edit.click();
   const text = "我保存过的第一幕内容";
   await page.getByLabel("分镜 1 旁白").fill(text);
+  assert.match(await guide.innerText(), /保存草稿/);
+  await button("跳过引导").click();
+  await openGuide();
+  assert.equal(await page.getByLabel("分镜 1 旁白").inputValue(), text);
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await home();
+  assert.equal(
+    await page.getByLabel("分镜 1 旁白").inputValue(),
+    text,
+    "拒绝离开后保留修改",
+  );
   await button("保存草稿").first().click();
   await page.getByText("草稿已保存 · V2").waitFor();
+  assert.match(await guide.innerText(), /视频中心/);
   await page.reload({ waitUntil: "networkidle" });
   assert.equal(await demo.count(), 0, "改过的草稿不能再被当作内置示例");
+  const returning = await browser.newPage();
+  try {
+    await returning.goto(url, { waitUntil: "networkidle" });
+    assert.equal(
+      await returning.getByRole("region", { name: "新手引导" }).count(),
+      0,
+      "已有稿件的工作区不主动弹出引导",
+    );
+    assert.equal(
+      await returning.getByRole("button", { name: "用示例做视频" }).count(),
+      0,
+    );
+  } finally {
+    await returning.close();
+  }
   await edit.click();
   assert.equal(await page.getByLabel("分镜 1 旁白").inputValue(), text);
   await home();
   await upload.click();
+  assert.match(await guide.innerText(), /导入/);
   await button("双文件导入").click();
   for (const name of ["messages.json", "assets.json"])
     await page
       .locator('[name="' + name + '"]')
       .setInputFiles(join("mocks", "import", name));
   await button("确认无误，本机导入").click();
+  await guide.getByText(/选题创作/).waitFor();
+  await snapshot("assets");
   const card = page
     .locator("main article")
     .filter({ hasText: "复盘时保留两个版本" });
   await card.getByText("选题创作").click();
+  assert.match(await guide.innerText(), /离线试作/);
   await button("离线试作").click();
   await button("套用五幕模板").click();
   await page.getByRole("checkbox", { name: /已核对/ }).check();
   await button("采纳并保存").click();
   const quote = "做复盘时，我会保留修改前后的两个版本。";
   await page.getByLabel("分镜 3 旁白").waitFor();
+  assert.match(await guide.innerText(), /视频中心/);
   await page.reload({ waitUntil: "networkidle" });
   assert.equal(await demo.count(), 0, "导入稿 V1 不能冒充内置示例");
+  await edit.click();
+  await page.getByLabel("分镜 1 旁白").fill("先保留两份原稿，再比较变化。");
+  await button("保存草稿").first().click();
+  await button("审核当前版本").waitFor();
+  assert.match(await guide.innerText(), /审核当前版本/);
+  await snapshot("review");
+  await button("审核当前版本").click();
+  await button("确认审核通过").click();
+  await guide.getByRole("button", { name: "前往视频中心" }).click();
+  await button("预览分镜").waitFor();
+  await button("跳过引导").click();
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await demo.count(), 0, "复审后仍保留导入稿");
+  assert.equal(await guide.count(), 0);
   await edit.click();
   assert.equal(await page.getByLabel("分镜 3 旁白").inputValue(), quote);
   assert.deepEqual(errors, []);
   console.log(
-    "首次使用通过 · 示例、帮助、四种电脑窗口、改稿恢复、双文件离线起稿与原话回查",
+    "首次使用通过 · 四种电脑窗口、跳过重开、老用户、改稿保护、离线导入、复审与原话回查",
   );
 } catch (error) {
   console.error(error);

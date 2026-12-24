@@ -76,6 +76,136 @@ function engine(
     });
   };
 }
+const settings = { theme: "swiss_archive", resolution: "1080p", bgm: false };
+function modern(bad = "") {
+  let payload: any;
+  const send: typeof fetch = async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    const res = await engine()(url, init);
+    if (path.endsWith("/health"))
+      return Response.json({ ...(await res.json()), version: "0.7" });
+    if (init?.body) payload = JSON.parse(String(init.body));
+    if (path.endsWith("/preview"))
+      return Response.json({
+        ...(await res.json()),
+        scriptId: payload.script_id,
+        scriptVersion: payload.version,
+        theme: payload.theme,
+        display_mode: payload.display_mode,
+      });
+    if (path.endsWith("/" + task))
+      return Response.json({
+        ...(await res.json()),
+        width: bad === "size" ? 720 : 1080,
+        height: 1920,
+        theme: payload.theme,
+        include_bgm: bad === "audio",
+        voiceover: false,
+        contact_sheet_url: "/api/jobs/" + task + "/contact_sheet.png",
+        qa: {
+          status: "warn",
+          shots_checked: 3,
+          static_shots: [1],
+          contact_sheet: "contact_sheet.png",
+        },
+      });
+    if (path.endsWith("/publish.json"))
+      return Response.json({
+        ...(await res.json()),
+        ...payload.publish,
+        permission: "pending",
+        release_status: "internal_test_only",
+        contact_sheet: "contact_sheet.png",
+        sources: bad === "source" ? [] : payload.sources,
+      });
+    if (path.endsWith("/contact_sheet.png") && bad === "image")
+      return new Response("invalid", {
+        headers: { "Content-Type": "image/png", "Content-Length": "7" },
+      });
+    return res;
+  };
+  return { send, body: () => payload };
+}
+test("0.7 预览与成片使用相同配置，分镜总览和警告离线可查", async (t) => {
+  const temp = mkdtempSync(join(tmpdir(), "motion07-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const file = join(temp, "work.sqlite");
+  const { id, version } = workspace(undefined, file).script;
+  const mock = modern();
+  const run = (action: string) =>
+    api.videoAction(
+      { action, id, version, display: "caption", settings },
+      file,
+      mock.send,
+    );
+  assert.equal(
+    (
+      await api.videoAction(
+        { action: "status", probe: true, id, version },
+        file,
+        mock.send,
+      )
+    ).engineVersion,
+    "0.7",
+  );
+  assert.ok((await run("preview")).plan);
+  const plan = mock.body();
+  assert.equal(plan.theme, settings.theme);
+  assert.equal(plan.resolution, "1080p");
+  assert.equal(plan.include_bgm, false);
+  assert.equal(plan.voiceover, false);
+  await run("start");
+  assert.deepEqual(mock.body(), plan);
+  assert.equal((await run("status")).result.status, "succeeded");
+  const [work] = await api.videoHistory(file);
+  assert.deepEqual(work.settings, settings);
+  assert.deepEqual(work.review?.static_shots, [1]);
+  const read = (name: string) =>
+    api.videoFile(task, name, new Request("http://localhost/"), file);
+  assert.equal(
+    (await read("contact_sheet.png")).headers.get("content-type"),
+    "image/png",
+  );
+  const sheet = await (await read("publish.json")).json();
+  assert.deepEqual(sheet.render_settings, settings);
+  assert.equal(sheet.qa.status, "warn");
+});
+test("0.7 拒收错误尺寸、声音、来源和损坏的分镜总览", async (t) => {
+  const temp = mkdtempSync(join(tmpdir(), "motion07-bad-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  for (const issue of ["size", "audio", "source", "image"]) {
+    const file = join(temp, issue + ".sqlite");
+    const { id, version } = workspace(undefined, file).script;
+    const { send } = modern(issue);
+    await api.videoAction(
+      { action: "start", id, version, settings },
+      file,
+      send,
+    );
+    assert.equal(
+      (await api.videoAction({ action: "status", id, version }, file, send))
+        .result.status,
+      "failed",
+      issue,
+    );
+    assert.equal((await api.videoHistory(file)).length, 0);
+  }
+});
+test("切回旧引擎后拒绝新选项，禁止夹带配音请求和未知主题", async (t) => {
+  const temp = mkdtempSync(join(tmpdir(), "motion05-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const file = join(temp, "work.sqlite");
+  const { id, version } = workspace(undefined, file).script;
+  const run = (s: unknown) =>
+    api.videoAction(
+      { action: "start", id, version, settings: s },
+      file,
+      engine(),
+    );
+  await assert.rejects(run(settings), /0\.7/);
+  await assert.rejects(run({ ...settings, voiceover: true }), /请求无效/);
+  await assert.rejects(run({ ...settings, theme: "other" }), /请求无效/);
+});
 test("预览和生成都先检查服务，避免把脚本送入共享引擎", async (t) => {
   const temp = mkdtempSync(join(tmpdir(), "shiju-local-"));
   t.after(() => rmSync(temp, { recursive: true, force: true }));

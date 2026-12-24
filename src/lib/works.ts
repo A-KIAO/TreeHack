@@ -3,6 +3,7 @@ import type { Message, Script, Result } from "../contracts/index.ts";
 import { LocalError } from "./local-api.ts";
 import { fileName, initJobs } from "./job-store.ts";
 import { z } from "zod";
+import type { Settings, Review } from "../modules/video/styles.ts";
 
 export type Snapshot = {
   title: string;
@@ -10,6 +11,8 @@ export type Snapshot = {
   sources: Message[];
   origin: string;
   display: "caption" | "narration";
+  settings?: Settings;
+  review?: Review;
 };
 type Archived = Snapshot & {
   task: string;
@@ -152,7 +155,12 @@ export function savePublication(
     db.close();
   }
 }
-export type Media = { video: Buffer; cover: Buffer; publish: Buffer };
+export type Media = {
+  video: Buffer;
+  cover: Buffer;
+  publish: Buffer;
+  contact?: Buffer;
+};
 
 export function saveWork(db: DatabaseSync, work: Archived, data: Media) {
   db.prepare(
@@ -165,13 +173,18 @@ export function saveWork(db: DatabaseSync, work: Archived, data: Media) {
     data.cover,
     data.publish,
   );
+  if (data.contact)
+    db.prepare("INSERT INTO contact_sheets(task,image) VALUES(?,?)").run(
+      work.task,
+      data.contact,
+    );
 }
 export function listWorks(db: DatabaseSync): Work[] {
   return db
     .prepare(
-      `SELECT w.snapshot, length(w.video)+length(w.cover)+length(w.publish) AS bytes,
+      `SELECT w.snapshot, length(w.video)+length(w.cover)+length(w.publish)+coalesce(length(c.image),0) AS bytes,
       p.body, CASE WHEN p.body IS NULL THEN CAST(w.publish AS TEXT) END AS original
-      FROM works w LEFT JOIN publications p ON w.task=p.task ORDER BY w.finished DESC,w.rowid DESC`,
+      FROM works w LEFT JOIN publications p ON w.task=p.task LEFT JOIN contact_sheets c ON c.task=w.task ORDER BY w.finished DESC,w.rowid DESC`,
     )
     .all()
     .map((r) => {
@@ -204,6 +217,9 @@ function exportSheet(db: DatabaseSync, w: Archived) {
         scriptId: w.script.id,
         version: w.script.version,
         taskId: w.task,
+        ...(w.settings && w.review
+          ? { render_settings: w.settings, qa: w.review }
+          : {}),
         platform: p.platform,
         title: p.title,
         description: p.description,
@@ -214,6 +230,9 @@ function exportSheet(db: DatabaseSync, w: Archived) {
         download_files: {
           video: downloadName(w, "video.mp4"),
           cover: downloadName(w, "cover.png"),
+          ...(w.review
+            ? { contact_sheet: downloadName(w, "contact_sheet.png") }
+            : {}),
         },
       },
       null,
@@ -224,6 +243,7 @@ function exportSheet(db: DatabaseSync, w: Archived) {
 const files = new Map([
   ["video.mp4", ["video", "video/mp4"]],
   ["cover.png", ["cover", "image/png"]],
+  ["contact_sheet.png", ["image", "image/png"]],
   ["publish.json", ["publish", "application/json"]],
 ]);
 
@@ -238,9 +258,15 @@ export function readMedia(
   if (!entry || !/^[a-f0-9]{32}$/.test(task))
     throw new LocalError("文件不存在。", 404);
   const [column, type] = entry;
+  const tables =
+    column === "image" ? "works JOIN contact_sheets USING(task)" : "works";
   const row = db
     .prepare(
-      "SELECT snapshot,length(" + column + ") AS size FROM works WHERE task=?",
+      "SELECT snapshot,length(" +
+        column +
+        ") AS size FROM " +
+        tables +
+        " WHERE task=?",
     )
     .get(task);
   if (!row)
@@ -285,7 +311,9 @@ export function readMedia(
             .prepare(
               "SELECT substr(" +
                 column +
-                ",?,?) AS bytes FROM works WHERE task=?",
+                ",?,?) AS bytes FROM " +
+                tables +
+                " WHERE task=?",
             )
             .get(start + 1, count, task)!.bytes as Uint8Array<ArrayBuffer>);
   return new Response(body, { status: range ? 206 : 200, headers });

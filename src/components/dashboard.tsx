@@ -16,6 +16,8 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { Heading, Cover } from "./ui";
+import { HomeGuide, GuideLauncher } from "./onboarding";
+import type { LocalWorkspace } from "../modules/creation/studio.ts";
 import type { Workspace, Topic } from "@/contracts";
 
 export type Section =
@@ -40,12 +42,23 @@ export function Dashboard({
   recent?: React.ReactNode;
   local?: boolean;
   starter?: boolean;
-  data: Workspace;
-  go: (s: Section) => void;
+  data: LocalWorkspace;
+  go: (s: Section, task?: string) => void;
   open: (t: Topic) => void;
   inspect: (t: Topic) => void;
 }) {
   const { messages, assets, topics, drafts, script } = data;
+  const { result, creation } = data;
+  const ready = !creation || creation.approvedVersion === script.version;
+  const pending = result.status === "queued" || result.status === "rendering";
+  const task = result.files?.video.split("/").at(-2);
+  const next = task
+    ? "查看本条作品"
+    : pending
+      ? "查看生成进度"
+      : result.status === "failed"
+        ? "返回视频中心重试"
+        : "前往视频中心";
   const topic = topics.items.find((t) => t.id === script.topicId)!;
   const stats = [
     {
@@ -89,20 +102,23 @@ export function Dashboard({
   return (
     <>
       <Heading title="工作台">
-        {starter ? (
-          <button
-            className="secondary"
-            title="打开示例脚本"
-            onClick={() => go("editor")}
-          >
-            <FilePenLine /> 继续编辑
-          </button>
-        ) : (
-          <button className="primary" onClick={() => go("topics")}>
-            <Plus />
-            新建创作
-          </button>
-        )}
+        <div className="row-actions">
+          {local && <GuideLauncher />}
+          {starter ? (
+            <button
+              className="secondary"
+              title="打开示例脚本"
+              onClick={() => go("editor")}
+            >
+              <FilePenLine /> 继续编辑
+            </button>
+          ) : (
+            <button className="primary" onClick={() => go("topics")}>
+              <Plus />
+              新建创作
+            </button>
+          )}
+        </div>
       </Heading>
       <section className={local ? "hero home-local" : "hero"}>
         {starter ? (
@@ -112,8 +128,8 @@ export function Dashboard({
             </span>
             <h2>把群聊里的好回答做成短视频</h2>
             <p>
-              试试这份{script.scenes.length}
-              幕周报脚本。先预览分镜，再生成视频，无需密钥。
+              已备好{script.scenes.length}
+              幕周报脚本，试做无需密钥。也可以用自己的素材起稿。
             </p>
             <div className="home-actions">
               <button className="primary" onClick={() => go("video")}>
@@ -125,7 +141,14 @@ export function Dashboard({
         ) : (
           <div className="hero-copy">
             <span className="eyebrow">
-              <Clock3 /> 最近编辑
+              <Clock3 />{" "}
+              {local && task
+                ? "已存入作品库"
+                : local && pending
+                  ? "视频生成中"
+                  : local && !ready
+                    ? "修改后待复审"
+                    : "最近编辑"}
             </span>
             <h2>{topic.title}</h2>
             <p>
@@ -136,8 +159,19 @@ export function Dashboard({
               草稿 V{script.version}
             </p>
             <div className={local ? "home-actions" : undefined}>
+              {local && ready && (
+                <button
+                  className="primary"
+                  onClick={() => (task ? go("works", task) : go("video"))}
+                >
+                  <Clapperboard />
+                  {next}
+                </button>
+              )}
               <button
-                className={local ? "primary" : undefined}
+                className={
+                  local ? (ready ? "secondary" : "primary") : undefined
+                }
                 onClick={() => go("editor")}
               >
                 继续编辑 <ArrowRight />
@@ -147,6 +181,12 @@ export function Dashboard({
           </div>
         )}
       </section>
+      {local && (
+        <HomeGuide
+          starter={starter}
+          step={task ? 3 : starter || !ready ? 1 : 2}
+        />
+      )}
       <div className="stats">
         {stats.map((s) => (
           <button className="card stat" key={s.label} onClick={() => go(s.to)}>

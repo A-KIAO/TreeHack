@@ -28,6 +28,7 @@ import { Library, Connection, Messages, Sources } from "@/modules/assets/panel";
 import { Editor, Topics } from "@/modules/creation/panel";
 import { Video } from "@/modules/video/panel";
 import { Dashboard, Drafts, type Section } from "./dashboard";
+import { CreationGuide, GuideLauncher, isStarter } from "./onboarding";
 import { Modal, download } from "./ui";
 import type { LookupProps } from "../modules/assets/lookup";
 import type { LocalWorkspace } from "../modules/creation/studio.ts";
@@ -438,21 +439,17 @@ export function Workbench({
               )}
             </div>
           )}
+          {!preview && (
+            <CreationGuide
+              {...{ page, dirty, busy, data, go }}
+              imported={!!view.batchId}
+            />
+          )}
           {page === "home" && (
             <Dashboard
               recent={recent?.(go)}
               local={!preview}
-              starter={
-                !preview &&
-                !data.batchId &&
-                !other &&
-                data.messages.source.mode === "mock" &&
-                data.messages.source.platform === "demo" &&
-                data.script.id === "s-t01" &&
-                data.script.version === 1 &&
-                data.drafts.length === 1 &&
-                data.result.status === "idle"
-              }
+              starter={!preview && isStarter(data)}
               {...{ data, go, open, inspect }}
             />
           )}
@@ -628,6 +625,7 @@ export function Workbench({
           )}
           {modal.kind === "help" && (
             <div className="instructions">
+              {!preview && <GuideLauncher closeHelp={close} />}
               {help ?? (
                 <>
                   <h3>从社群答疑到分镜</h3>

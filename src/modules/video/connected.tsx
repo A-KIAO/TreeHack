@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Clapperboard, Download, Film, FileCheck, ScanEye } from "lucide-react";
 import type { Section } from "../../components/dashboard";
 import { Heading, download } from "../../components/ui";
+import { GuideHint } from "../../components/onboarding";
 import type { Result } from "@/contracts";
 import type { LocalWorkspace } from "../creation/studio.ts";
 import type { VideoReply } from "../../lib/video-engine.ts";
 import type { Work } from "../../lib/works.ts";
+import { defaults, themeNames, type Settings } from "./styles";
+import { MotionReview, RenderOptions } from "./render-options";
 const names = {
   idle: "等待渲染",
   queued: "排队中",
@@ -30,6 +33,11 @@ export function ConnectedVideo({
   const needsReview =
     data.creation && data.creation.approvedVersion !== script.version;
   const [response, setResponse] = useState<VideoReply>({ result });
+  const [engineVersion, setEngineVersion] =
+    useState<VideoReply["engineVersion"]>();
+  const [settings, setSettings] = useState(defaults);
+  const [example, setExample] = useState(false);
+  const modern = engineVersion === "0.7";
   const [display, setDisplay] = useState<"narration" | "caption">("narration");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -40,10 +48,21 @@ export function ConnectedVideo({
   const pending = result.status === "queued" || result.status === "rendering";
   const title = data.topics.items.find((t) => t.id === script.topicId)!.title;
   const files = result.files;
+  const shots = useRef<HTMLDivElement>(null);
+  const task = files?.video.split("/").at(-2);
+  useEffect(() => {
+    // Keep the render controls and the start of the plan together on shorter laptop screens.
+    if (plan) shots.current?.scrollIntoView({ block: "start" });
+  }, [plan]);
   useEffect(() => {
     current.current = change;
   }, [change]);
-  async function call(action: "preview" | "start" | "status") {
+  function update(patch: Partial<Settings>) {
+    setSettings((old) => ({ ...old, ...patch }));
+    if (patch.theme) setExample(true);
+    setResponse((old) => ({ ...old, plan: undefined }));
+  }
+  async function call(action: "preview" | "start" | "status", probe = false) {
     if (active.current) return;
     active.current = true;
     setBusy(true);
@@ -57,6 +76,8 @@ export function ConnectedVideo({
           version: script.version,
           action,
           display,
+          probe,
+          ...(modern && action !== "status" ? { settings } : {}),
         }),
       });
       const payload = await res.json();
@@ -65,7 +86,17 @@ export function ConnectedVideo({
         setError(payload.error || "视频服务暂不可用");
         return;
       }
-      setResponse((old) => ({ ...payload, plan: payload.plan ?? old.plan }));
+      if (payload.engineVersion) setEngineVersion(payload.engineVersion);
+      if (action === "start") setExample(false);
+      if (probe && payload.output) {
+        setDisplay(payload.output.display);
+        if (payload.output.settings) setSettings(payload.output.settings);
+      }
+      setResponse((old) => ({
+        ...payload,
+        output: action === "preview" ? old.output : payload.output,
+        plan: payload.plan ?? old.plan,
+      }));
       current.current(payload.result);
     } catch {
       if (alive.current) setError("请求失败，请检查本机工作台。");
@@ -76,7 +107,7 @@ export function ConnectedVideo({
   }
   useEffect(() => {
     alive.current = true;
-    void call("status");
+    void call("status", true);
     return () => {
       alive.current = false;
     };
@@ -86,9 +117,32 @@ export function ConnectedVideo({
     const timer = setTimeout(() => void call("status"), 1400);
     return () => clearTimeout(timer);
   }, [pending, busy, error, response]);
+  function nextHint() {
+    if (needsReview) return "点「返回改稿」，审核当前版本后再来生成。";
+    if (error) return "请查看下方提示。若引擎未连接，启动后再试一次。";
+    if (pending) return "请保持工作台运行。生成完成后，视频会自动存入作品库。";
+    if (files)
+      return "点「查看本条作品」核对成片和原话。重新生成会保留这一条。";
+    if (result.status === "failed")
+      return "请查看失败原因，修正后点「重试生成」。";
+    if (plan)
+      return (
+        "已拆成 " +
+        plan.shots.length +
+        " 个镜头。核对下方文字后点「生成视频」。"
+      );
+    return "直接点「生成视频」即可。想先核对文字和时长，可点「预览分镜」。";
+  }
   return (
     <>
-      <Heading title="视频中心" detail="拾句 Motion · 本机渲染 · 720 × 1280">
+      <Heading
+        title="视频中心"
+        detail={
+          "拾句 Motion" +
+          (engineVersion ? " " + engineVersion : "") +
+          " · 本机渲染 · 9∶16 竖屏"
+        }
+      >
         <div className="row-actions">
           <button className="secondary" onClick={() => go("works")}>
             作品记录
@@ -98,9 +152,32 @@ export function ConnectedVideo({
           </button>
         </div>
       </Heading>
+      <GuideHint step={files ? 3 : needsReview ? 1 : 2}>{nextHint()}</GuideHint>
       <section className="card pad render-layout">
-        <div className="player-shell">
-          {files ? (
+        <div className="player-shell motion-player">
+          {modern && files && (
+            <div className="shelf-tabs" role="group" aria-label="预览内容">
+              <button aria-pressed={!example} onClick={() => setExample(false)}>
+                本次成片
+              </button>
+              <button aria-pressed={example} onClick={() => setExample(true)}>
+                风格示例
+              </button>
+            </div>
+          )}
+          {modern && !pending && (!files || example) ? (
+            <figure className="motion-example">
+              <img
+                width={360}
+                height={640}
+                src={"/video-styles/" + settings.theme + ".webp"}
+                alt={themeNames[settings.theme] + "风格示例"}
+              />
+              <figcaption>
+                {themeNames[settings.theme]} · 模拟文案示例
+              </figcaption>
+            </figure>
+          ) : files ? (
             <video
               controls
               playsInline
@@ -155,17 +232,35 @@ export function ConnectedVideo({
                   ? " · 渲染 " + renderSeconds.toFixed(1) + " 秒"
                   : ""}
               </p>
-              <button
-                className="primary"
-                onClick={() => go("publish", files.video.split("/").at(-2))}
-              >
-                准备发布
-              </button>
+              <div className="row-actions">
+                <button className="primary" onClick={() => go("works", task)}>
+                  查看本条作品
+                </button>
+                <button
+                  className="secondary"
+                  onClick={() => go("publish", task)}
+                >
+                  准备发布
+                </button>
+              </div>
               <Downloads files={files} />
+              <MotionReview
+                key={files.video}
+                video={files.video}
+                settings={response.output?.settings}
+                review={response.output?.review}
+              />
             </>
           )}
+          {modern && (
+            <RenderOptions
+              disabled={pending || busy}
+              settings={settings}
+              update={update}
+            />
+          )}
           <fieldset className="display-choices" disabled={pending || busy}>
-            <legend>下一次生成时显示</legend>
+            <legend>画面显示内容</legend>
             {(["narration", "caption"] as const).map((k, i) => (
               <label key={k}>
                 <input
@@ -181,10 +276,7 @@ export function ConnectedVideo({
               </label>
             ))}
           </fieldset>
-          <p className="muted">
-            保留讲师原话，含背景音乐，无人声。成片自动存入本机作品库。
-          </p>
-          <div className="row-actions">
+          <div className="row-actions render-actions" ref={shots}>
             {!pending && (
               <button
                 className="secondary"
@@ -224,15 +316,27 @@ export function ConnectedVideo({
               导出脚本
             </button>
           </div>
+          <p className="muted">
+            {modern
+              ? settings.bgm
+                ? "有配乐，无人声。"
+                : "静音版。"
+              : engineVersion
+                ? "有配乐，无人声。"
+                : null}
+            讲师原话保持不变，成片会自动存入作品库。
+          </p>
           <div className="row-actions">
-            <b>
+            <b aria-live="polite">
               <FileCheck size={17} />
               {plan
                 ? plan.shots.length +
                   " 个镜头 · 预计 " +
                   plan.duration.toFixed(1) +
                   " 秒"
-                : "脚本旁白"}
+                : display === "caption"
+                  ? "画面文字预览"
+                  : "脚本旁白"}
             </b>
             <button className="link" onClick={inspect}>
               查看原话

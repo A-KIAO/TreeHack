@@ -1,0 +1,151 @@
+.guide-map,
+.guide-map ol,
+.guide-map li,
+.guide-hint,
+.guide-phase {
+  display: flex;
+  align-items: center;
+}
+.guide-map {
+  padding: 19px 26px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 0 0 18px 18px;
+  border-top: 0;
+  gap: 24px;
+}
+.home-local:has(+ .guide-map) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.guide-map ol {
+  flex: 1;
+}
+.guide-map li {
+  flex: 1;
+  gap: 12px;
+  color: #43516a;
+}
+.guide-map strong,
+.guide-map small {
+  display: block;
+}
+.guide-map strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+.guide-map small {
+  color: #66738d;
+  margin-top: 2px;
+  font-size: 12px;
+}
+.guide-arrow {
+  margin: 0 clamp(12px, 2vw, 32px) 0 auto;
+  color: #aab5cc;
+}
+.guide-count {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: #f0f3fa;
+  color: #596884;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 650;
+}
+.guide-map [aria-current] strong {
+  color: #364bd2;
+}
+.guide-map [aria-current] .guide-count {
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px #edf0ff;
+}
+.guide-hint {
+  background: linear-gradient(100deg, #f0f3ff, #f9faff);
+  border: 1px solid #dbe2fc;
+  border-radius: 12px;
+  color: #465675;
+  padding: 10px 16px;
+  font-size: 13px;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.guide-phase {
+  gap: 7px;
+  flex-shrink: 0;
+  color: #3549cf;
+  font-weight: 650;
+}
+.guide-note {
+  flex: 1;
+  line-height: 1.6;
+}
+.guide-hint button,
+.guide-map button {
+  min-height: 28px;
+}
+.guide-hint button.plain,
+.guide-map button.plain {
+  color: #596783;
+}
+.guide-hint button:hover,
+.guide-map button:hover {
+  color: #263fc7;
+  text-decoration: underline;
+}
+.guide-hint:focus-visible,
+.guide-map:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.instructions > .secondary {
+  margin-bottom: 18px;
+}
+@media (max-width: 1150px) {
+  .guide-map {
+    padding: 16px 20px;
+    gap: 12px;
+  }
+  .guide-map li,
+  .guide-hint {
+    gap: 9px;
+  }
+  .guide-arrow {
+    margin-right: 12px;
+  }
+  .guide-count {
+    height: 27px;
+    width: 27px;
+  }
+}
+@media (max-width: 760px) {
+  .guide-map {
+    align-items: flex-start;
+  }
+  .guide-map ol {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .guide-map strong,
+  .guide-map small {
+    display: inline;
+    margin-right: 8px;
+  }
+  .guide-arrow {
+    display: none;
+  }
+  .guide-hint {
+    flex-wrap: wrap;
+  }
+  .guide-note {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .guide-phase {
+    margin-right: auto;
+  }
+}

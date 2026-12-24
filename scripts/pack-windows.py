@@ -5,6 +5,7 @@ import json
 import shutil
 import sys
 import struct
+from portable_assets import VERSION, check_build, check_dependencies, video_assets
 
 root = Path(__file__).resolve().parents[1]
 if len(sys.argv) < 3:
@@ -13,19 +14,18 @@ build = Path(sys.argv[1]).resolve()
 reader = Path(sys.argv[2]).resolve()
 if not (reader / "wx.py").is_file() or not (reader / "LICENSE").is_file():
     raise FileNotFoundError("wechat-reader 目录需要包含 wx.py 和 LICENSE")
-out = root / "dist" / "拾句Studio-Windows-x64-v0.7.0.zip"
+out = root / "dist" / f"拾句Studio-Windows-x64-v{VERSION}.zip"
 standalone = build / ".next" / "standalone"
 if out.exists() or out.with_suffix(".partial").exists():
     raise FileExistsError("已有同名体验包或未完成的文件，请先保留并移开原文件。")
-if not (standalone / "server.js").is_file() or not (build / ".next/static").is_dir():
-    raise FileNotFoundError("缺少 standalone 或静态资源，请指定已验证的独立构建目录。")
+check_build(build)
 python = Path(sys.base_prefix)
 node = Path(shutil.which("node.exe"))
 deps = root / ".data" / "engine-venv" / "Lib" / "site-packages"
 if sys.platform != "win32" or sys.version_info[:2] != (3,14) or struct.calcsize("P")!=8:
     raise RuntimeError("使用与已验证环境一致的 Python 3.14 x64 打包。")
-engine = root / ".data" / "shiju-engine-v05"
-names = ("director.py","themes.py","stage.py","render.py","music.py","server.py","self_check.py","requirements.txt","index.html","weekly.json","focus.json")
+assets = video_assets(root)
+check_dependencies(deps, assets)
 guide = """拾句 Studio v0.6.4 · Windows x64 队内试用
 
 一、启动
@@ -133,10 +133,6 @@ def clean(file):
             raise ValueError(f"发现本机路径 {file}")
     return contents
 
-def engine_asset(name):
-    # v0.6.4 起恢复原引擎自带的程序合成配乐（music.py）；不再改成无声版本。
-    return engine / name
-
 out.parent.mkdir(exist_ok=True)
 temp=out.with_suffix(".partial")
 with ZipFile(temp,"x",compression=ZIP_DEFLATED,compresslevel=2) as z:
@@ -162,7 +158,8 @@ with ZipFile(temp,"x",compression=ZIP_DEFLATED,compresslevel=2) as z:
         add("app/"+"/".join(parts),clean(file) if parts[0]!="node_modules" else file)
     for file,parts in files(build/".next/static"):
         add("app/.next/static/"+"/".join(parts),clean(file))
-    add("app/public/creative-flow.svg",root/"public/creative-flow.svg")
+    for dest, source in assets:
+        add(dest, source)
     add("app/src/modules/creation/examples.json",root/"src/modules/creation/examples.json")
     for name in ("messages","assets","topics","script","result"):
         add(f"app/mocks/{name}.json",root/f"mocks/{name}.json")
@@ -170,7 +167,6 @@ with ZipFile(temp,"x",compression=ZIP_DEFLATED,compresslevel=2) as z:
         add("练习样例/"+name,root/"mocks/import"/name)
     for file,parts in files(reader):
         add("wechat-reader/"+"/".join(parts),file)
-    for name in names:add("engine/"+name,engine_asset(name))
     for name in ("LICENSE.txt","python.exe","python3.dll","python314.dll","vcruntime140.dll","vcruntime140_1.dll"):
         add("python/"+name,python/name)
     add("python/python314._pth","DLLs\r\nLib\r\nLib\\site-packages\r\n..\\engine\r\n")

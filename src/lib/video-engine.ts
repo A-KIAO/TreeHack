@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { workspace } from "./workspace.ts";
 import {
@@ -19,12 +20,21 @@ import { LocalError } from "./local-api.ts";
 import { type Result } from "../contracts/index.ts";
 import { parts, type LocalWorkspace } from "../modules/creation/studio.ts";
 import { sourceLabel } from "./source-label.ts";
+import { themes, defaults, type Settings } from "../modules/video/styles.ts";
 const legacy = process.env.WORKBENCH_LEGACY === "1";
 const port = legacy ? "8765" : process.env.WORKBENCH_ENGINE_PORT || "8766";
 if (!/^\d{1,5}$/.test(port)) throw Error("无效端口");
 const engine = "http://127.0.0.1:" + port + "/api";
 const ref = z.strictObject({
   action: z.enum(["preview", "start", "status"]),
+  probe: z.boolean().optional(),
+  settings: z
+    .strictObject({
+      theme: z.enum(themes),
+      resolution: z.enum(["720p", "1080p"]),
+      bgm: z.boolean(),
+    })
+    .optional(),
   display: z.enum(["narration", "caption"]).default("narration"),
   id: z.string().max(100),
   version: z.int().positive(),
@@ -35,6 +45,7 @@ const conflict = () => new LocalError("脚本版本已切换，请刷新后再�
 export function renderInput(
   w: LocalWorkspace,
   display: Snapshot["display"] = "narration",
+  settings?: Settings,
 ) {
   const title = w.topics.items.find((t) => t.id === w.script.topicId)!.title;
   if ([...title].length > 36)
@@ -44,14 +55,7 @@ export function renderInput(
   );
   if ([...lines.join("\n")].length > 800)
     throw new LocalError("视频正文最多 800 字，请先精简。");
-  const sources = selected(w).map((m) => ({
-    source_id: m.id,
-    speaker: m.role === "teacher" ? "讲师" : "学员",
-    date: m.time.slice(0, 10),
-    ...(m.speaker.match(/PDF 第 (\d+) 页/)
-      ? { page: Number(m.speaker.match(/PDF 第 (\d+) 页/)![1]) }
-      : {}),
-  }));
+  const sources = sourceMetadata(selected(w));
   const cover_text = w.creation?.cover;
   return {
     title,
@@ -59,7 +63,14 @@ export function renderInput(
     version: w.script.version,
     display_mode: display,
     cover_text,
-    theme: "editorial_warm",
+    theme: settings?.theme ?? "editorial_warm",
+    ...(settings
+      ? {
+          resolution: settings.resolution,
+          include_bgm: settings.bgm,
+          voiceover: false,
+        }
+      : {}),
     hero_style: "split",
     release_status: "internal_test_only",
     permission: "pending",
@@ -67,10 +78,7 @@ export function renderInput(
       cover_text,
       script_id: w.script.id,
       display_mode: display,
-      scene_sources: w.script.scenes.map(({ id, sourceIds }) => ({
-        sceneId: id,
-        messageIds: sourceIds,
-      })),
+      scene_sources: sceneSources(w.script),
       ...(w.creation
         ? {
             storyboard: w.script.scenes.map((s, i) => ({
@@ -91,6 +99,22 @@ export function renderInput(
     })),
     sources,
   };
+}
+function sceneSources(script: Snapshot["script"]) {
+  return script.scenes.map(({ id, sourceIds }) => ({
+    sceneId: id,
+    messageIds: sourceIds,
+  }));
+}
+function sourceMetadata(messages: Snapshot["sources"]) {
+  return messages.map((m) => ({
+    source_id: m.id,
+    speaker: m.role === "teacher" ? "讲师" : "学员",
+    date: m.time.slice(0, 10),
+    ...(m.speaker.match(/PDF 第 (\d+) 页/)
+      ? { page: Number(m.speaker.match(/PDF 第 (\d+) 页/)![1]) }
+      : {}),
+  }));
 }
 function selected(w: LocalWorkspace) {
   const ids = new Set(w.script.scenes.flatMap((s) => s.sourceIds));
@@ -126,7 +150,7 @@ async function json(path: string, send: typeof fetch, input?: unknown) {
   if (!res.ok)
     throw new LocalError(
       res.status === 400
-        ? "视频文案不符合要求，请检查长度，0.5 版拆句后最多 32 句。"
+        ? "视频文案不符合要求，请检查长度，拆句后最多 32 句。"
         : res.status === 429
           ? "渲染队列已满，请稍后再试。"
           : "视频引擎未能接收任务，请检查运行状态。",
@@ -143,9 +167,33 @@ async function requireLocalEngine(send: typeof fetch) {
     health.auth_required !== false
   )
     throw new LocalError("请启动本机模式的拾句视频引擎。");
-  if (health.version !== (legacy ? "0.3" : "0.5"))
+  if (
+    legacy ? health.version !== "0.3" : !["0.5", "0.7"].includes(health.version)
+  )
     throw new LocalError("引擎版本不匹配，请检查启动目录。");
+  return health.version as "0.3" | "0.5" | "0.7";
 }
+function selectSettings(version: string, settings?: Settings) {
+  if (version === "0.7") return settings ?? defaults;
+  if (settings)
+    throw new LocalError(
+      "这些设置需要 0.7 引擎，请重新进入视频中心切换版本。",
+      409,
+    );
+  return undefined;
+}
+const reviewSchema = z
+  .object({
+    status: z.enum(["pass", "warn"]),
+    shots_checked: z.int().min(1).max(33),
+    static_shots: z.array(z.int().min(0).max(32)).max(33),
+  })
+  .refine(
+    (q) =>
+      (q.status === "warn") === q.static_shots.length > 0 &&
+      q.static_shots.length <= q.shots_checked,
+  );
+const pngHeader = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const previewSchema = z.object({
   duration: z.number().positive(),
   shots: z
@@ -201,6 +249,19 @@ async function poll(
     state.progress !== 100
   )
     return reject("成片状态或脚本版本不符，请核对。");
+  const snapshot = job.snapshot;
+  const settings = snapshot?.settings;
+  if (settings) {
+    const hd = settings.resolution === "1080p";
+    if (
+      state.theme !== settings.theme ||
+      state.width !== (hd ? 1080 : 720) ||
+      state.height !== (hd ? 1920 : 1280) ||
+      state.include_bgm !== settings.bgm ||
+      state.voiceover !== false
+    )
+      return reject("成片风格、分辨率或声音与提交设置不符。");
+  }
   const [video, cover, publish] = names.map((name) => path + "/" + name);
   if (
     [state.video_url, state.cover_url, state.publish_url].some(
@@ -231,8 +292,43 @@ async function poll(
     sheet.cover !== "cover.png"
   )
     return reject("发布单版本或文件不匹配。");
+  let contact: Buffer | undefined;
+  let review: Snapshot["review"];
+  if (snapshot && settings) {
+    if (
+      sheet.permission !== "pending" ||
+      sheet.release_status !== "internal_test_only" ||
+      sheet.display_mode !== snapshot.display ||
+      sheet.script_id !== snapshot.script.id ||
+      !isDeepStrictEqual(sheet.scene_sources, sceneSources(snapshot.script)) ||
+      !isDeepStrictEqual(sheet.sources, sourceMetadata(snapshot.sources))
+    )
+      return reject("发布单与原稿的来源、显示方式或授权状态不符。");
+    const check = reviewSchema.safeParse(state.qa);
+    const imagePath = path + "/contact_sheet.png";
+    if (
+      !check.success ||
+      state.qa.contact_sheet !== "contact_sheet.png" ||
+      sheet.contact_sheet !== "contact_sheet.png" ||
+      state.contact_sheet_url !== "/api" + imagePath
+    )
+      return reject("分镜检查结果或总览地址异常。");
+    const image = await call(imagePath, send);
+    const size = Number(image.headers.get("content-length"));
+    if (
+      !image.ok ||
+      image.headers.get("content-type")?.split(";")[0] !== "image/png" ||
+      !(size > 8 && size <= 32 * 1024 * 1024)
+    )
+      return reject("缺少分镜总览或图片无效。");
+    contact = Buffer.from(await image.arrayBuffer());
+    if (contact.length !== size || !contact.subarray(0, 8).equals(pngHeader))
+      return reject("分镜总览不完整，请重新生成。");
+    review = check.data;
+  }
   const [mp4, png] = await Promise.all([v.arrayBuffer(), c.arrayBuffer()]);
-  const media = {
+  const media: Media = {
+    contact,
     video: Buffer.from(mp4),
     cover: Buffer.from(png),
     publish: Buffer.from(JSON.stringify(sheet, null, 2)),
@@ -241,9 +337,7 @@ async function poll(
     media.video.length !== Number(v.headers.get("content-length")) ||
     media.cover.length !== Number(c.headers.get("content-length")) ||
     media.video.toString("ascii", 4, 8) !== "ftyp" ||
-    !media.cover
-      .subarray(0, 8)
-      .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    !media.cover.subarray(0, 8).equals(pngHeader)
   )
     return reject("下载的成片或封面不完整，请重新生成。");
   const root = "/api/video/" + job.task + "/";
@@ -251,6 +345,7 @@ async function poll(
     media,
     next: {
       ...job,
+      snapshot: snapshot && { ...snapshot, review },
       finished: job.finished ?? Date.now(),
       seconds: typeof state.duration === "number" ? state.duration : undefined,
       renderSeconds:
@@ -271,6 +366,8 @@ async function poll(
 }
 export type VideoReply = {
   result: Result;
+  engineVersion?: "0.3" | "0.5" | "0.7";
+  output?: Pick<Snapshot, "settings" | "display" | "review">;
   plan?: z.infer<typeof previewSchema>;
   seconds?: number;
   renderSeconds?: number;
@@ -298,9 +395,23 @@ export async function videoAction(
     w.creation.approvedVersion !== version
   )
     throw new LocalError("请先审核当前版本的脚本。", 409);
+  const engineVersion =
+    action === "status" && v.data.probe
+      ? await requireLocalEngine(send).catch(() => undefined)
+      : undefined;
   if (action === "preview") {
-    await requireLocalEngine(send);
-    const preview = await json("/preview", send, renderInput(w, display));
+    const versionName = await requireLocalEngine(send);
+    const settings = selectSettings(versionName, v.data.settings);
+    const preview = await json(
+      "/preview",
+      send,
+      renderInput(w, display, settings),
+    );
+    if (
+      settings &&
+      (preview.theme !== settings.theme || preview.display_mode !== display)
+    )
+      throw new LocalError("分镜与所选风格或显示方式不符。");
     if (
       !legacy &&
       (preview.scriptId !== id || preview.scriptVersion !== version)
@@ -308,7 +419,7 @@ export async function videoAction(
       throw conflict();
     const plan = previewSchema.parse(preview);
     load();
-    return { result: w.result, plan };
+    return { result: w.result, plan, engineVersion: versionName };
   }
   const db = new DatabaseSync(file, { timeout: 3000 });
   const lock = JSON.stringify([file, id, version]);
@@ -322,8 +433,11 @@ export async function videoAction(
       if (starts.has(lock)) throw new LocalError("任务正在提交。", 409);
       starts.add(lock);
       locked = true;
-      const payload = renderInput(w, display);
-      await requireLocalEngine(send);
+      const settings = selectSettings(
+        await requireLocalEngine(send),
+        v.data.settings,
+      );
+      const payload = renderInput(w, display, settings);
       const started = Date.now();
       const ack = await json("/jobs", send, payload);
       if (
@@ -346,6 +460,7 @@ export async function videoAction(
                 w.batchId.slice(0, 8)
               : ""),
           display,
+          settings,
           sources: selected(w),
         },
         started,
@@ -360,17 +475,22 @@ export async function videoAction(
         },
       };
     } else {
-      if (!job) return { result: w.result };
+      if (!job) return { result: w.result, engineVersion };
       if (!job.finished) job = await advance(db, job, send);
     }
     load();
     const latest = readJob(db, w.script);
     if (latest?.task !== previous) throw conflict();
-    if (action === "status" && latest?.finished && !job.finished)
-      return { result: latest.result };
+    if (action === "status" && latest?.finished && !job.finished) job = latest;
     if (action === "start") writeJob(db, job);
     return {
       result: job.result,
+      engineVersion,
+      output: job.snapshot && {
+        settings: job.snapshot.settings,
+        review: job.snapshot.review,
+        display: job.snapshot.display,
+      },
       seconds: job.seconds,
       renderSeconds: job.renderSeconds,
       elapsedMs: (job.finished ?? Date.now()) - job.started,
