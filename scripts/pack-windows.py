@@ -13,7 +13,7 @@ build = Path(sys.argv[1]).resolve()
 reader = Path(sys.argv[2]).resolve()
 if not (reader / "wx.py").is_file() or not (reader / "LICENSE").is_file():
     raise FileNotFoundError("wechat-reader 目录需要包含 wx.py 和 LICENSE")
-out = root / "dist" / "拾句Studio-Windows-x64-v0.6.4.zip"
+out = root / "dist" / "拾句Studio-Windows-x64-v0.7.0.zip"
 standalone = build / ".next" / "standalone"
 if out.exists() or out.with_suffix(".partial").exists():
     raise FileExistsError("已有同名体验包或未完成的文件，请先保留并移开原文件。")
@@ -74,6 +74,8 @@ B. 要读自己的微信历史（第三方读取器，须本人确认授权和�
 - 每台电脑独立保存。重要作品另存备份；更新时保留旧目录。请只转发原始 ZIP，勿转发用过的目录或 data 文件夹。
 - 真实模型质量、配音同步和视频公开发布未在本包验证；不要用真实聊天做公开演示或外传。
 """
+# v0.7.0：用户说明随文档更新，避免包里仍带旧版首页流程。
+guide = (root / "docs" / "使用说明-Windows.txt").read_text(encoding="utf-8-sig")
 launcher = """@echo off
 setlocal
 chcp 65001 >nul
@@ -150,7 +152,9 @@ with ZipFile(temp,"x",compression=ZIP_DEFLATED,compresslevel=2) as z:
     add("启动拾句.cmd",launcher.replace("\n","\r\n"))
     add("连接微信.cmd",wechat_launcher.replace("\n","\r\n"))
     add("先读我.txt","\ufeff"+guide.replace("\n","\r\n"))
+    add("电脑端快速上手.md",root/"docs/拾句Studio-电脑端快速上手.md")
     add("start.cjs",root/"scripts/start-portable.cjs")
+    add("licenses/node-LICENSE.txt",root/"docs/licenses/node-LICENSE.txt")
     add("app/node.exe",node)
     for file,parts in files(standalone):
         if parts[0] not in {".next","node_modules","package.json","server.js"}:continue
@@ -184,6 +188,15 @@ with ZipFile(temp,"x",compression=ZIP_DEFLATED,compresslevel=2) as z:
         add("python/Lib/site-packages/"+"/".join(parts),file)
 with ZipFile(temp) as z:
     if z.testzip():raise ValueError("ZIP 校验失败")
+    required = (
+        "Shiju-Studio/wechat-reader/wx.py",
+        "Shiju-Studio/连接微信.cmd",
+        "Shiju-Studio/电脑端快速上手.md",
+        "Shiju-Studio/app/.next/server/app/api/materials/wechat/route.js",
+    )
+    missing = [name for name in required if name not in z.namelist()]
+    if missing:
+        raise ValueError("包内缺少微信历史读取模块: " + ", ".join(missing))
     for path in z.namelist():
         if any(x in path for x in ("/jobs/","/.data/","/.env","/.git/","/workbench.sqlite","/studio.sqlite","/.local-backups/")):
             raise ValueError(path)

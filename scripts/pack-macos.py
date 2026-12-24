@@ -21,7 +21,7 @@ parser.add_argument("--reader", required=True, help="原样 wechat-reader 目录
 parser.add_argument("--node", required=True, help="解压的 macOS Node 目录（含 bin/node）")
 parser.add_argument("--python", required=True, help="解压的 macOS Python 目录（含 bin/python3.14）")
 parser.add_argument("--sharp", required=True, help="macOS node_modules/@img 目录（含 sharp-darwin-*）")
-parser.add_argument("--out", help="输出 ZIP；默认 dist/拾句Studio-macOS-<arch>-v0.6.4.zip")
+parser.add_argument("--out", help="输出 ZIP；默认 dist/拾句Studio-macOS-<arch>-v0.7.0.zip")
 args = parser.parse_args()
 
 if args.arch != "arm64":
@@ -34,7 +34,7 @@ sharp_dir = Path(args.sharp).resolve()
 out = (
     Path(args.out).resolve()
     if args.out
-    else root / "dist" / ("拾句Studio-macOS-" + args.arch + "-v0.6.4.zip")
+    else root / "dist" / ("拾句Studio-macOS-" + args.arch + "-v0.7.0.zip")
 )
 standalone = build / ".next" / "standalone"
 node_bin = node_dir / "bin" / "node"
@@ -146,6 +146,7 @@ with ZipFile(temp, "x", compression=ZIP_DEFLATED, compresslevel=4) as z:
     add(z, "启动拾句.command", START_COMMAND, EXEC)
     add(z, "连接微信.command", CONNECT_COMMAND, EXEC)
     add(z, "先读我.txt", root / "docs" / "使用说明-macOS.txt")
+    add(z, "电脑端快速上手.md", root / "docs" / "拾句Studio-电脑端快速上手.md")
     add(z, "start.cjs", root / "scripts" / "start-portable.cjs")
     add(z, "licenses/node-LICENSE.txt", node_dir / "LICENSE")
     add(
@@ -209,6 +210,15 @@ with ZipFile(temp, "x", compression=ZIP_DEFLATED, compresslevel=4) as z:
 with ZipFile(temp) as z:
     if z.testzip():
         raise ValueError("ZIP 校验失败")
+    required = (
+        "Shiju-Studio/wechat-reader/wx.py",
+        "Shiju-Studio/连接微信.command",
+        "Shiju-Studio/电脑端快速上手.md",
+        "Shiju-Studio/app/.next/server/app/api/materials/wechat/route.js",
+    )
+    missing = [name for name in required if name not in z.namelist()]
+    if missing:
+        raise ValueError("包内缺少微信历史读取模块: " + ", ".join(missing))
     for path in z.namelist():
         if any(
             x in path

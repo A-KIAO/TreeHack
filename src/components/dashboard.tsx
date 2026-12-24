@@ -10,6 +10,8 @@ import {
   ChevronRight,
   Clock3,
   PanelsTopLeft,
+  Clapperboard,
+  FileUp,
   Quote,
   ArrowUpRight,
 } from "lucide-react";
@@ -28,12 +30,16 @@ export type Section =
   | "publish";
 export function Dashboard({
   recent,
+  local = false,
+  starter = false,
   data,
   go,
   open,
   inspect,
 }: {
   recent?: React.ReactNode;
+  local?: boolean;
+  starter?: boolean;
   data: Workspace;
   go: (s: Section) => void;
   open: (t: Topic) => void;
@@ -75,31 +81,71 @@ export function Dashboard({
     },
   ] as const;
   const related = topics.items.filter((t) => t.id !== topic.id);
+  const importButton = local && (
+    <button className="secondary" onClick={() => go("connection")}>
+      <FileUp /> 导入自己的素材
+    </button>
+  );
   return (
     <>
       <Heading title="工作台">
-        <button className="primary" onClick={() => go("topics")}>
-          <Plus />
-          新建创作
-        </button>
-      </Heading>
-      <section className="hero">
-        <div className="hero-copy">
-          <span className="eyebrow">
-            <Clock3 /> 最近编辑
-          </span>
-          <h2>{topic.title}</h2>
-          <p>
-            {messages.source.groupName}
-            <i />
-            {script.scenes.length} 个分镜
-            <i />
-            草稿 V{script.version}
-          </p>
-          <button onClick={() => go("editor")}>
-            继续编辑 <ArrowRight />
+        {starter ? (
+          <button
+            className="secondary"
+            title="打开示例脚本"
+            onClick={() => go("editor")}
+          >
+            <FilePenLine /> 继续编辑
           </button>
-        </div>
+        ) : (
+          <button className="primary" onClick={() => go("topics")}>
+            <Plus />
+            新建创作
+          </button>
+        )}
+      </Heading>
+      <section className={local ? "hero home-local" : "hero"}>
+        {starter ? (
+          <div className="hero-copy">
+            <span className="eyebrow">
+              <MessagesSquare /> 内置示例 · 模拟群聊
+            </span>
+            <h2>把群聊里的好回答做成短视频</h2>
+            <p>
+              试试这份{script.scenes.length}
+              幕周报脚本。先预览分镜，再生成视频，无需密钥。
+            </p>
+            <div className="home-actions">
+              <button className="primary" onClick={() => go("video")}>
+                <Clapperboard /> 用示例做视频
+              </button>
+              {importButton}
+            </div>
+          </div>
+        ) : (
+          <div className="hero-copy">
+            <span className="eyebrow">
+              <Clock3 /> 最近编辑
+            </span>
+            <h2>{topic.title}</h2>
+            <p>
+              {messages.source.groupName}
+              <i />
+              {script.scenes.length} 个分镜
+              <i />
+              草稿 V{script.version}
+            </p>
+            <div className={local ? "home-actions" : undefined}>
+              <button
+                className={local ? "primary" : undefined}
+                onClick={() => go("editor")}
+              >
+                继续编辑 <ArrowRight />
+              </button>
+              {importButton}
+            </div>
+          </div>
+        )}
       </section>
       <div className="stats">
         {stats.map((s) => (

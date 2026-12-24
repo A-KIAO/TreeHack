@@ -15,7 +15,31 @@ export function LocalWorkbench({ initial }: { initial: Workspace }) {
     <Workbench
       initial={initial}
       lookup={Lookup}
-      helpText="在社群接入中导入授权的微信明文文件或两份素材 JSON。按 Ctrl+K 搜索原话，切到「全部已导入」查找早前的记录。点讨论摘要的卡片可核对上下文。在智能选题中选择素材后，可离线试作或用自己的 API Key 生成选题和脚本。创作案例提供课程节选。采纳后可改稿，新版本需复审后再渲染。成片自动保存在本机作品库，可回看原稿与出处，再到发布中心整理文案和下载文件。发布前请另行确认素材授权。"
+      help={
+        <div className="local-guide">
+          <h3>先做一条示例视频</h3>
+          <p>
+            首次打开时点「用示例做视频」，也可以从侧栏进入「视频中心」。点「预览分镜」检查画面，确认后点「生成视频」。这一步在本机完成，无需密钥。
+          </p>
+          <h3>换成自己的素材</h3>
+          <p>
+            从工作台点「导入自己的素材」，选择已获授权、已脱敏的文件，核对后再导入。在素材上点「选题创作」，依次选择「离线试作」「套用五幕模板」，核对原话并勾选确认，点「采纳并保存」。
+          </p>
+          <p>
+            改稿后点「保存草稿」，按提示复审当前版本。只有主动使用 AI
+            功能才需要个人密钥，请先确认发送内容和费用。
+          </p>
+          <h3>找回作品和原话</h3>
+          <p>
+            生成完成后，到「作品库」播放、看出处和下载视频、封面及发布单。「发布中心」可以整理文案，需自行到目标平台发布。按
+            Ctrl+K 或 ⌘K 可检索本机已导入的原话。
+          </p>
+          <h3>退出和重新打开</h3>
+          <p>
+            等视频存入作品库，再回到启动窗口按回车退出。下次从同一个解压目录双击「启动拾句.cmd」（Windows）或「启动拾句.command」（Mac）。浏览器没有自动打开时，复制启动窗口显示的本机网址。
+          </p>
+        </div>
+      }
       imports={(select) => <ImportPanel onSelect={select} />}
       creator={(data, filter, done, switchSource) => (
         <Creator
@@ -50,7 +74,7 @@ export function LocalWorkbench({ initial }: { initial: Workspace }) {
         if (!response.ok) throw new Error(reply.error || "操作失败，请重试");
         return reply;
       }}
-      profile="Kiao"
+      profile="我的工作台"
     />
   );
 }

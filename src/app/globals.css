@@ -437,16 +437,35 @@ main {
   background: #8291ba;
   border-radius: 50%;
 }
-.hero button {
+.hero:where(:not(.home-local)) button {
   margin-top: 21px;
   gap: 12px;
   color: #3b4dda;
   background: white;
   box-shadow: 0 2px 6px #505ef31a;
 }
-.hero button:hover {
+.hero:where(:not(.home-local)) button:hover {
   color: white;
   background: var(--accent);
+}
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 21px;
+}
+.home-local p {
+  line-height: 1.65;
+}
+.local-guide h3 {
+  color: #17254d;
+  font-weight: 650;
+}
+.local-guide p + h3 {
+  margin-top: 19px;
+}
+.instructions .local-guide p {
+  margin-top: 5px;
 }
 .card {
   background: #fff;
@@ -969,6 +988,20 @@ dialog::backdrop,
     background-size: 44% auto;
     background-position: 103% 87%;
   }
+  .home-local::after {
+    display: none;
+  }
+  .home-local h2,
+  .home-local p {
+    max-width: 100%;
+  }
+  .home-actions {
+    margin-top: 16px;
+    gap: 8px;
+  }
+  .home-actions button {
+    flex: 1;
+  }
   .primary,
   .secondary,
   .hero button {
@@ -1033,6 +1066,12 @@ dialog::backdrop,
   }
 }
 @media (max-width: 410px) {
+  .home-actions {
+    flex-direction: column;
+  }
+  .home-actions button {
+    flex: none;
+  }
   .hero::after {
     background-size: 49% auto;
     background-position: 104% 97%;

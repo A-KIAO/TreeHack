@@ -79,6 +79,19 @@ await boot(async (url) => {
     assert.equal(typeof reader.available, "boolean");
     if (!reader.available)
       assert.match(reader.hint ?? "", /wechat-reader|连接微信/);
+    await page
+      .getByRole("button", { name: "导入自己的素材", exact: true })
+      .first()
+      .click({ timeout: 8500 });
+    await page
+      .getByRole("button", { name: "微信历史读取", exact: true })
+      .first()
+      .click({ timeout: 8500 });
+    await page.getByLabel("微信群名或 wxid").waitFor({ timeout: 8500 });
+    await page
+      .getByRole("button", { name: "工作台", exact: true })
+      .first()
+      .click({ timeout: 8500 });
     const click = (name) =>
       page
         .getByRole("button", { name, exact: true })

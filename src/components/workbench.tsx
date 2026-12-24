@@ -56,7 +56,7 @@ export function Workbench({
   initial,
   profile,
   preview = false,
-  helpText = "当前预览仅使用模拟样例，真实采集、模型生成及视频合成未开放。",
+  help,
   updateDraft,
   creator,
   imports,
@@ -71,7 +71,7 @@ export function Workbench({
   initial: Workspace;
   profile: string;
   preview?: boolean;
-  helpText?: string;
+  help?: ReactNode;
   updateDraft: (input: Change) => Promise<Workspace>;
   imports?: (select: (data: Catalog, duplicate?: boolean) => void) => ReactNode;
   creator?: (
@@ -439,7 +439,22 @@ export function Workbench({
             </div>
           )}
           {page === "home" && (
-            <Dashboard recent={recent?.(go)} {...{ data, go, open, inspect }} />
+            <Dashboard
+              recent={recent?.(go)}
+              local={!preview}
+              starter={
+                !preview &&
+                !data.batchId &&
+                !other &&
+                data.messages.source.mode === "mock" &&
+                data.messages.source.platform === "demo" &&
+                data.script.id === "s-t01" &&
+                data.script.version === 1 &&
+                data.drafts.length === 1 &&
+                data.result.status === "idle"
+              }
+              {...{ data, go, open, inspect }}
+            />
           )}
           {archivePage && library?.(page, filter, go, setCopyDirty)}
           {page === "drafts" && (
@@ -613,16 +628,24 @@ export function Workbench({
           )}
           {modal.kind === "help" && (
             <div className="instructions">
-              <h3>从社群答疑到分镜</h3>
-              <p>在社群接入中查看模拟聊天，在内容资产里对照问题和讲师回答。</p>
-              <p>
-                在「智能选题」选择新题目，到「脚本草稿」查看已保存的脚本、核对出处或继续编辑。
-              </p>
-              <p>
-                在脚本创作中修改画面文字与旁白。保存后会更新版本，视频中心可以导出对应的脚本
-                JSON。
-              </p>
-              <p>{helpText}</p>
+              {help ?? (
+                <>
+                  <h3>从社群答疑到分镜</h3>
+                  <p>
+                    在社群接入中查看模拟聊天，在内容资产里对照问题和讲师回答。
+                  </p>
+                  <p>
+                    在「智能选题」选择新题目，到「脚本草稿」查看已保存的脚本、核对出处或继续编辑。
+                  </p>
+                  <p>
+                    在脚本创作中修改画面文字与旁白。保存后会更新版本，视频中心可以导出对应的脚本
+                    JSON。
+                  </p>
+                  <p>
+                    当前预览仅使用模拟样例，真实采集、模型生成及视频合成未开放。
+                  </p>
+                </>
+              )}
             </div>
           )}
           {modal.kind === "search" &&

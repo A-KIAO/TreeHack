@@ -80,7 +80,7 @@ async function waitFor(url, check) {
 async function main() {
   mkdirSync(data, { recursive: true });
   accessSync(data, constants.W_OK);
-  console.log("拾句 Studio · 队内体验版  /  正在启动本地服务…");
+  console.log("拾句 Studio · v0.7.0 电脑体验版  /  正在启动本地服务…");
   env.WORKBENCH_ENGINE_PORT = await freePort();
   start(
     pythonExe,
